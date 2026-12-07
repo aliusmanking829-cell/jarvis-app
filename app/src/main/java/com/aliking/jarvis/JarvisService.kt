@@ -1,0 +1,300 @@
+package com.aliking.jarvis
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.media.AudioManager
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.provider.Settings
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import org.json.JSONObject
+import java.util.Locale
+
+class JarvisService : Service() {
+
+    companion object {
+        @Volatile var running = false
+        @Volatile var state = "idle"
+        val chat = StringBuilder()
+        var listener: ((String, String) -> Unit)? = null
+        private val ui = Handler(Looper.getMainLooper())
+
+        fun emit(role: String, text: String) {
+            if (role == "user") chat.append("\n🧑  ").append(text).append("\n")
+            if (role == "jarvis") chat.append("🤖  ").append(text).append("\n")
+            if (role == "state") state = text
+            ui.post { listener?.invoke(role, text) }
+        }
+    }
+
+    private val main = Handler(Looper.getMainLooper())
+    private var recognizer: SpeechRecognizer? = null
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
+    private var speaking = false
+    private var busy = false
+    private var stopped = false
+    private var pending: JSONObject? = null
+    private var wakeOnlyUntil = 0L
+    private var warnedOverlay = false
+    private val hist = mutableListOf<Pair<String, String>>()
+    private var audio: AudioManager? = null
+
+    private val YES = listOf("ہاں", "جی", "جی ہاں", "yes", "haan", "han", "ji", "ok", "okay", "اوکے", "ٹھیک", "بھیج دو", "بھیج دیں", "हाँ", "हां", "जी", "ठीक", "भेज दो")
+    private val NO = listOf("نہیں", "نہ", "نا ", "no", "nahi", "nahin", "نہ کرو", "رک", "نہیں بھیجو", "नहीं", "मत", "रुको")
+    private val WAKE = listOf("جارویس", "جاروس", "جارویز", "جارویس", "jarvis", "जार्विस", "जारविस", "जार्वीस", "جاروز", "جارِس")
+    private val MEDIA_QUIET_MS = 10 * 60 * 1000L
+
+    override fun onBind(i: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        tts = TextToSpeech(this) { st ->
+            if (st == TextToSpeech.SUCCESS) {
+                val t = tts!!
+                val want = if (Prefs.lang(this) == "hi") Locale("hi", "IN") else Locale("ur", "PK")
+                var r = t.setLanguage(want)
+                if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    r = t.setLanguage(Locale("hi", "IN"))
+                    if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) t.setLanguage(Locale.ENGLISH)
+                }
+                t.setSpeechRate(0.95f)
+                t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(id: String?) {}
+                    override fun onDone(id: String?) { main.post { speaking = false; afterSpeak() } }
+                    @Deprecated("x") override fun onError(id: String?) { main.post { speaking = false; afterSpeak() } }
+                })
+                ttsReady = true
+            }
+        }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == "STOP") { stopSelf(); return START_NOT_STICKY }
+        startFg()
+        running = true
+        stopped = false
+        muteBeep(true)
+        emit("state", "listening")
+        val typed = intent?.getStringExtra("typed")
+        if (!typed.isNullOrBlank()) {
+            handle(typed, typed = true)
+        } else if (!speaking && !busy) {
+            greetOnce()
+            startListening()
+        }
+        return START_STICKY
+    }
+
+    private var greeted = false
+    private fun greetOnce() {
+        if (greeted) return
+        greeted = true
+        val n = Prefs.name(this)
+        val s = if (Prefs.lang(this) == "hi") "हाँ $n सर, मैं सुन रहा हूँ।" else "جی $n سر، میں سن رہا ہوں۔"
+        speak(s)
+    }
+
+    private fun startFg() {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.createNotificationChannel(NotificationChannel("jarvis", "Jarvis", NotificationManager.IMPORTANCE_LOW))
+        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val stop = PendingIntent.getService(this, 1, Intent(this, JarvisService::class.java).setAction("STOP"), PendingIntent.FLAG_IMMUTABLE)
+        val n = Notification.Builder(this, "jarvis")
+            .setContentTitle("JARVIS سن رہا ہے")
+            .setContentText("بولیں: یوٹیوب چلاؤ، واٹس ایپ کھولو…")
+            .setSmallIcon(R.drawable.ic_mic)
+            .setContentIntent(open)
+            .addAction(Notification.Action.Builder(null, "بند کریں", stop).build())
+            .setOngoing(true)
+            .build()
+        if (Build.VERSION.SDK_INT >= 29) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+        else startForeground(1, n)
+    }
+
+    private fun muteBeep(on: Boolean) {
+        try {
+            audio?.adjustStreamVolume(
+                AudioManager.STREAM_NOTIFICATION,
+                if (on) AudioManager.ADJUST_MUTE else AudioManager.ADJUST_UNMUTE, 0
+            )
+        } catch (e: Exception) { }
+    }
+
+    // ---------------- listening ----------------
+    private fun startListening() {
+        if (stopped || speaking || busy) return
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            emit("jarvis", "اس فون پر آواز پہچاننے والی سروس (Google) نہیں ملی۔")
+            return
+        }
+        try {
+            recognizer?.destroy()
+            recognizer = SpeechRecognizer.createSpeechRecognizer(this)
+            recognizer!!.setRecognitionListener(object : RecognitionListener {
+                override fun onReadyForSpeech(p: Bundle?) { emit("state", "listening") }
+                override fun onBeginningOfSpeech() {}
+                override fun onRmsChanged(v: Float) {}
+                override fun onBufferReceived(b: ByteArray?) {}
+                override fun onEndOfSpeech() {}
+                override fun onPartialResults(p: Bundle?) {}
+                override fun onEvent(t: Int, p: Bundle?) {}
+                override fun onResults(r: Bundle?) {
+                    val t = r?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                    if (!t.isNullOrBlank()) handle(t) else restartSoon(300)
+                }
+                override fun onError(e: Int) {
+                    when (e) {
+                        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
+                            emit("jarvis", "مائیک کی اجازت نہیں ہے۔"); stopSelf()
+                        }
+                        SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> restartSoon(250)
+                        SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> restartSoon(1200)
+                        else -> restartSoon(1500)
+                    }
+                }
+            })
+            val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (Prefs.lang(this) == "hi") "hi-IN" else "ur-PK")
+            i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+            i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
+            recognizer!!.startListening(i)
+        } catch (e: Exception) {
+            restartSoon(2000)
+        }
+    }
+
+    private fun restartSoon(ms: Long) {
+        if (stopped) return
+        main.postDelayed({ startListening() }, ms)
+    }
+
+    private fun afterSpeak() {
+        if (stopped) return
+        emit("state", "listening")
+        restartSoon(300)
+    }
+
+    // ---------------- thinking ----------------
+    private fun isWake(t: String): Boolean {
+        val l = t.lowercase()
+        return WAKE.any { l.contains(it.lowercase()) }
+    }
+
+    private fun has(t: String, words: List<String>): Boolean {
+        val l = " " + t.lowercase().trim() + " "
+        return words.any { l.contains(" " + it.trim().lowercase() + " ") || l.trim() == it.trim().lowercase() }
+    }
+
+    private fun handle(text: String, typed: Boolean = false) {
+        // after music started, only react when "Jarvis" is said (so the song does not give commands)
+        if (!typed && System.currentTimeMillis() < wakeOnlyUntil && pending == null && !isWake(text)) {
+            restartSoon(300); return
+        }
+        emit("user", text)
+        Prefs.addHistory(this, text)
+
+        val p = pending
+        if (p != null) {
+            pending = null
+            if (has(text, YES)) { speak(done(p)); execute(p); return }
+            if (has(text, NO)) { speak(if (Prefs.lang(this) == "hi") "ठीक है, रद्द कर दिया।" else "ٹھیک ہے، منسوخ کر دیا۔"); return }
+        }
+        busy = true
+        emit("state", "thinking")
+        recognizer?.cancel()
+        Thread {
+            val r = Brain.ask(this, text, hist)
+            main.post {
+                busy = false
+                hist.add("user" to text)
+                hist.add("model" to r.toString())
+                respond(r)
+            }
+        }.start()
+    }
+
+    private fun done(p: JSONObject) = if (Prefs.lang(this) == "hi") "भेज रहा हूँ।" else "بھیج رہا ہوں۔"
+
+    private fun respond(r: JSONObject) {
+        val action = r.optString("action", "answer")
+        val say = r.optString("say", "").trim()
+        val follow = "${Prefs.name(this)} سر، " + (if (Prefs.lang(this) == "hi") "कुछ और?" else "کچھ اور؟")
+
+        when (action) {
+            "whatsapp" -> {
+                val num = Prefs.findNumber(this, r.optString("contact"))
+                if (num == null) {
+                    speak(if (Prefs.lang(this) == "hi") "इस नाम का नंबर Settings में नहीं मिला।" else "اس نام کا نمبر Settings میں نہیں ملا۔")
+                    return
+                }
+                pending = r
+                r.put("number", num)
+                val ask = if (Prefs.lang(this) == "hi")
+                    "${r.optString("contact")} को यह भेज दूँ: ${r.optString("text")}। हाँ या नहीं?"
+                else "${r.optString("contact")} کو یہ پیغام بھیج دوں: ${r.optString("text")}۔ ہاں یا نہیں؟"
+                speak(ask)
+            }
+            "youtube", "open", "search", "call" -> {
+                speak(say.ifBlank { "ٹھیک ہے" })
+                execute(r)
+                if (action == "youtube" && r.optString("query").isNotBlank())
+                    wakeOnlyUntil = System.currentTimeMillis() + MEDIA_QUIET_MS
+            }
+            "stop" -> {
+                speak(say.ifBlank { "اللہ حافظ" })
+                main.postDelayed({ stopSelf() }, 2500)
+            }
+            else -> speak(if (r.optBoolean("error")) say else "$say $follow")
+        }
+    }
+
+    private fun execute(r: JSONObject) {
+        if (!Settings.canDrawOverlays(this) && !warnedOverlay) {
+            warnedOverlay = true
+            emit("jarvis", "⚠ Settings میں \"Display over other apps\" کی اجازت دیں، ورنہ بیک گراؤنڈ سے ایپ نہیں کھلے گی۔")
+        }
+        when (r.optString("action")) {
+            "youtube" -> Actions.youtube(this, r.optString("query"))
+            "open" -> if (!Actions.openApp(this, r.optString("app"))) speak("یہ ایپ نہیں ملی۔")
+            "search" -> Actions.search(this, r.optString("query"))
+            "call" -> Prefs.findNumber(this, r.optString("contact"))?.let { Actions.call(this, it) }
+            "whatsapp" -> Actions.whatsapp(this, r.optString("number"), r.optString("text"))
+        }
+    }
+
+    // ---------------- speaking ----------------
+    private fun speak(text: String) {
+        emit("jarvis", text)
+        if (!ttsReady) { afterSpeak(); return }
+        speaking = true
+        emit("state", "speaking")
+        recognizer?.cancel()
+        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "u" + System.nanoTime())
+    }
+
+    override fun onDestroy() {
+        stopped = true
+        running = false
+        muteBeep(false)
+        try { recognizer?.destroy() } catch (e: Exception) { }
+        try { tts?.stop(); tts?.shutdown() } catch (e: Exception) { }
+        emit("state", "idle")
+        super.onDestroy()
+    }
+}
