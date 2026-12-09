@@ -1,13 +1,55 @@
 package com.aliking.jarvis
 
 import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 
 object Prefs {
-    private fun p(c: Context) = c.getSharedPreferences("jarvis", Context.MODE_PRIVATE)
-    fun get(c: Context, k: String, d: String = ""): String = p(c).getString(k, d) ?: d
-    fun put(c: Context, k: String, v: String) { p(c).edit().putString(k, v).apply() }
+    const val DEFAULT_LINKS = "Claude=https://claude.ai\nChatGPT=https://chatgpt.com\nGemini=https://gemini.google.com\nDeepSeek=https://chat.deepseek.com"
 
-    fun name(c: Context) = get(c, "name", "علی عثمان کنگ").ifBlank { "علی عثمان کنگ" }
+    private fun p(c: Context) = c.getSharedPreferences("jarvis", Context.MODE_PRIVATE)
+    private const val ALIAS = "jarvis_secret"
+
+    private fun secretKey(): SecretKey {
+        val ks = KeyStore.getInstance("AndroidKeyStore"); ks.load(null)
+        (ks.getKey(ALIAS, null) as? SecretKey)?.let { return it }
+        val g = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        g.init(KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build())
+        return g.generateKey()
+    }
+
+    private fun enc(s: String): String = try {
+        val c = Cipher.getInstance("AES/GCM/NoPadding"); c.init(Cipher.ENCRYPT_MODE, secretKey())
+        "enc:" + Base64.encodeToString(c.iv + c.doFinal(s.toByteArray(Charsets.UTF_8)), Base64.NO_WRAP)
+    } catch (e: Exception) { s }
+
+    private fun dec(s: String): String = try {
+        if (!s.startsWith("enc:")) s else {
+            val raw = Base64.decode(s.removePrefix("enc:"), Base64.NO_WRAP)
+            val c = Cipher.getInstance("AES/GCM/NoPadding")
+            c.init(Cipher.DECRYPT_MODE, secretKey(), GCMParameterSpec(128, raw.copyOfRange(0, 12)))
+            String(c.doFinal(raw.copyOfRange(12, raw.size)), Charsets.UTF_8)
+        }
+    } catch (e: Exception) { "" }
+
+    // the Gemini key is stored encrypted (Android Keystore) so other apps cannot read it
+    fun get(c: Context, k: String, d: String = ""): String {
+        val v = p(c).getString(k, d) ?: d
+        return if (k == "key") dec(v) else v
+    }
+    fun put(c: Context, k: String, v: String) { p(c).edit().putString(k, if (k == "key" && v.isNotEmpty()) enc(v) else v).apply() }
+
+    const val OWNER_NAME = "علی عثمان کنگ"   // fixed, cannot be changed
+    const val LEFT_NAME = "Ali King"        // fixed
+    const val RIGHT_NAME = "Brand 67"       // fixed
+    fun name(c: Context) = OWNER_NAME
     fun lang(c: Context) = get(c, "lang", "ur")
 
     fun addHistory(c: Context, line: String) {

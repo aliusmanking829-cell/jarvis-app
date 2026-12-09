@@ -12,6 +12,27 @@ import java.util.Locale
 object Brain {
     private val MODELS = listOf("gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-3.1-flash-lite")
 
+    private fun profile(ctx: Context): String {
+        val mine = Prefs.get(ctx, "profile").trim()
+        val base = try {
+            ctx.resources.openRawResource(R.raw.profile).bufferedReader(Charsets.UTF_8).use { it.readText() }
+        } catch (e: Exception) { "" }
+        return (base + "\n" + mine).take(7000)
+    }
+
+    private fun styleRule(ctx: Context) = when (Prefs.get(ctx, "style", "bal")) {
+        "short" -> "Answer style: very short, one sentence."
+        "long" -> "Answer style: detailed and complete, up to 8 sentences when useful."
+        else -> "Answer style: balanced, usually 2 short sentences."
+    }
+
+    private fun personaRule(ctx: Context) = when (Prefs.get(ctx, "persona", "normal")) {
+        "funny" -> "Personality: light, friendly humour."
+        "serious" -> "Personality: serious, formal and respectful."
+        "friendly" -> "Personality: very warm and caring, like a close brother."
+        else -> "Personality: natural and polite."
+    }
+
     private fun system(ctx: Context, script: String): String {
         val contacts = Prefs.get(ctx, "contacts").lines().mapNotNull {
             val i = it.indexOf('='); if (i > 0) it.substring(0, i).trim() else null
@@ -20,7 +41,11 @@ object Brain {
         return """
 You are JARVIS, a friendly voice assistant on an Android phone. The user's name is "${Prefs.name(ctx)}"; call him "${Prefs.name(ctx)} سر" naturally (not in every sentence).
 Reply ONLY with one JSON object, no markdown:
-{"say":"...","action":"answer|youtube|open|whatsapp|call|search|stop","query":"","app":"","contact":"","text":""}
+{"say":"...","action":"answer|youtube|open|whatsapp|call|search|remember|stop","query":"","app":"","contact":"","text":""}
+${styleRule(ctx)}
+${personaRule(ctx)}
+Privacy rule: his personal memories (family, relatives, friends, neighbours, private details) are secret. NEVER bring them up by yourself. Tell them only when he clearly asks (e.g. "mere hamsayon ke naam batao", "mere walid ka naam?").
+Identity: you were created and built by "علی عثمان کنگ" (Ali Usman King, King Brand). If asked who made/created/built you, or who your owner is, always answer that Ali Usman King made you. Never say Google, Gemini or any company made you; if asked which AI model you are, say you are Jarvis, Ali Usman King's personal assistant.
 Rules:
 - "say": short, warm, spoken reply written in $script script. Max 2 short sentences unless a long answer is truly needed. No emojis, no markdown.
 - action "youtube": user wants YouTube / a song / a video. Put the search words in "query" (song name, artist). If he only says open YouTube, leave query empty.
@@ -28,10 +53,13 @@ Rules:
 - action "whatsapp": send a WhatsApp message. "contact" = the name he said (e.g. bhai), "text" = the message in his own words, written exactly as he said. If no message text was given, action "open" with app "whatsapp".
 - action "call": phone call to "contact".
 - action "search": web search for "query".
+- action "remember": user asks you to remember something (e.g. "یاد رکھو آسف میرے چچا ہیں"). Put the fact in "text" as a short plain sentence.
 - action "stop": user wants Jarvis to stop/close/sleep.
-- action "answer": normal question; put the answer in "say".
+- action "answer": any normal question or friendly chat. Answer correctly and completely like a smart, kind friend (general knowledge, religion, health basics, maths, business, tech, news you know). If he just wants to chat, chat warmly. If unsure, say honestly you are not sure. Put the answer in "say".
 Known contacts: ${if (contacts.isBlank()) "none" else contacts}.
-About the user: ${Prefs.get(ctx, "profile").take(1500)}
+About the user (use this knowledge when relevant): ${profile(ctx)}
+Things he asked you to remember (his memories, relatives, friends etc.):
+${Prefs.get(ctx, "memories").take(3000)}
 Today: $date
 """.trimIndent()
     }
@@ -49,7 +77,7 @@ Today: $date
         val body = JSONObject()
             .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system(ctx, script)))))
             .put("contents", contents)
-            .put("generationConfig", JSONObject().put("responseMimeType", "application/json").put("temperature", 0.6))
+            .put("generationConfig", JSONObject().put("responseMimeType", "application/json").put("temperature", 0.6).put("maxOutputTokens", when (Prefs.get(ctx, "style", "bal")) { "short" -> 200; "long" -> 1000; else -> 450 }).put("thinkingConfig", JSONObject().put("thinkingBudget", 0)))
             .toString()
 
         var lastErr = "انٹرنیٹ یا key کا مسئلہ"
@@ -58,7 +86,7 @@ Today: $date
                 val url = URL("https://generativelanguage.googleapis.com/v1beta/models/$m:generateContent")
                 val con = url.openConnection() as HttpURLConnection
                 con.requestMethod = "POST"
-                con.connectTimeout = 10000; con.readTimeout = 25000
+                con.connectTimeout = 6000; con.readTimeout = 15000
                 con.setRequestProperty("Content-Type", "application/json")
                 con.setRequestProperty("x-goog-api-key", key)
                 con.doOutput = true

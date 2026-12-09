@@ -2,193 +2,329 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="match_parent">
 
-    <LinearLayout
-        android:layout_width="match_parent" android:layout_height="match_parent"
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
         android:orientation="vertical">
 
         <!-- top bar -->
-        <FrameLayout
-            android:layout_width="match_parent" android:layout_height="72dp"
+        <FrameLayout android:layout_width="match_parent" android:layout_height="68dp"
             android:paddingLeft="16dp" android:paddingRight="16dp">
             <ImageView android:id="@+id/btnMenu"
-                android:layout_width="46dp" android:layout_height="46dp"
+                android:layout_width="44dp" android:layout_height="44dp"
                 android:layout_gravity="center_vertical|start"
                 android:background="@drawable/bg_round_btn" android:padding="12dp"
-                android:src="@drawable/ic_menu" android:tint="#FFFFFF" />
-            <LinearLayout
-                android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:layout_gravity="center" android:orientation="vertical"
-                android:gravity="center_horizontal">
-                <TextView
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="JARVIS" android:textColor="#FFFFFF" android:textSize="30sp"
-                    android:textStyle="bold" android:letterSpacing="0.18" />
-                <TextView
-                    android:layout_width="wrap_content" android:layout_height="wrap_content"
-                    android:text="YOUR AI ASSISTANT" android:textColor="#8d8bc0"
-                    android:textSize="9sp" android:letterSpacing="0.45" />
+                android:src="@drawable/ic_menu" android:tint="?attr/cAccent" />
+            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_gravity="center" android:orientation="vertical" android:gravity="center_horizontal">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="JARVIS" android:textColor="?attr/cText" android:textSize="28sp"
+                    android:textStyle="bold" android:letterSpacing="0.2"
+                    android:shadowColor="#9900b4ff" android:shadowRadius="14" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="PERSONAL AI ASSISTANT" android:textColor="?attr/cAccent"
+                    android:textSize="9sp" android:letterSpacing="0.4" />
             </LinearLayout>
             <ImageView android:id="@+id/btnTopSettings"
-                android:layout_width="46dp" android:layout_height="46dp"
+                android:layout_width="44dp" android:layout_height="44dp"
                 android:layout_gravity="center_vertical|end"
                 android:background="@drawable/bg_round_btn" android:padding="12dp"
-                android:src="@drawable/ic_settings" android:tint="#FFFFFF" />
+                android:src="@drawable/ic_settings" android:tint="?attr/cAccent" />
         </FrameLayout>
 
-        <FrameLayout
-            android:layout_width="match_parent" android:layout_height="0dp"
-            android:layout_weight="1">
+        <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
 
             <!-- HOME -->
-            <ScrollView android:id="@+id/pageHome"
-                android:layout_width="match_parent" android:layout_height="match_parent"
-                android:scrollbars="none">
-                <LinearLayout
-                    android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:orientation="vertical" android:paddingBottom="110dp">
+            <ScrollView android:id="@+id/pageHome" android:layout_width="match_parent"
+                android:layout_height="match_parent" android:scrollbars="none">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="vertical" android:paddingBottom="120dp">
 
-                    <FrameLayout
-                        android:layout_width="match_parent" android:layout_height="380dp">
-                        <ImageView
-                            android:layout_width="280dp" android:layout_height="336dp"
-                            android:layout_gravity="top|center_horizontal"
-                            android:layout_marginTop="6dp"
-                            android:src="@drawable/avatar" />
-                        <ImageView android:id="@+id/btnMic"
-                            android:layout_width="124dp" android:layout_height="124dp"
-                            android:layout_gravity="bottom|center_horizontal"
-                            android:background="@drawable/ring_mic" android:padding="38dp"
-                            android:src="@drawable/ic_mic" android:tint="#FFFFFF" />
+                    <com.aliking.jarvis.HudView android:id="@+id/hud"
+                        android:layout_width="match_parent" android:layout_height="wrap_content" />
+
+                    <FrameLayout android:id="@+id/photoBlock" android:layout_width="match_parent"
+                        android:layout_height="330dp" android:visibility="gone">
+                        <ImageView android:id="@+id/avatarHome"
+                            android:layout_width="260dp" android:layout_height="320dp"
+                            android:layout_gravity="center" android:scaleType="fitCenter" />
                     </FrameLayout>
+
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:gravity="center" android:text="HELLO JARVIS"
+                        android:textColor="?attr/cText" android:textSize="34sp" android:textStyle="bold"
+                        android:letterSpacing="0.08" android:layout_marginTop="6dp"
+                        android:shadowColor="#cc00b4ff" android:shadowRadius="18" />
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:gravity="center" android:text="— Personal AI Assistant —"
+                        android:textColor="?attr/cAccent" android:textSize="15sp" />
+
+                    <!-- control row -->
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:orientation="horizontal" android:gravity="center_vertical"
+                        android:layout_marginTop="14dp" android:paddingLeft="10dp" android:paddingRight="10dp">
+                        <LinearLayout android:layout_width="0dp" android:layout_height="86dp" android:layout_weight="1"
+                            android:background="@drawable/bg_panel" android:orientation="vertical"
+                            android:gravity="center" android:layout_margin="4dp">
+                            <TextView android:id="@+id/tvLeftName" android:layout_width="wrap_content"
+                                android:layout_height="wrap_content" android:textColor="?attr/cText"
+                                android:textSize="18sp" android:textStyle="bold" />
+                            <com.aliking.jarvis.WaveView android:id="@+id/waveL"
+                                android:layout_width="match_parent" android:layout_height="26dp" />
+                        </LinearLayout>
+                        <ImageView android:id="@+id/btnMic"
+                            android:layout_width="96dp" android:layout_height="96dp"
+                            android:layout_margin="4dp" android:background="@drawable/ring_mic"
+                            android:padding="28dp" android:src="@drawable/ic_mic" android:tint="#35d0ff" />
+                        <LinearLayout android:layout_width="0dp" android:layout_height="86dp" android:layout_weight="1"
+                            android:background="@drawable/bg_panel" android:orientation="vertical"
+                            android:gravity="center" android:layout_margin="4dp">
+                            <TextView android:id="@+id/tvRightName" android:layout_width="wrap_content"
+                                android:layout_height="wrap_content" android:textColor="?attr/cText"
+                                android:textSize="18sp" android:textStyle="bold" />
+                            <com.aliking.jarvis.WaveView android:id="@+id/waveR"
+                                android:layout_width="match_parent" android:layout_height="26dp" />
+                        </LinearLayout>
+                    </LinearLayout>
 
                     <TextView android:id="@+id/txtStatus"
                         android:layout_width="match_parent" android:layout_height="wrap_content"
                         android:gravity="center" android:text="Tap to Talk"
-                        android:textColor="#FFFFFF" android:textSize="21sp"
-                        android:textStyle="bold" android:layout_marginTop="10dp" />
+                        android:textColor="?attr/cText" android:textSize="19sp"
+                        android:textStyle="bold" android:layout_marginTop="6dp" />
 
-                    <com.aliking.jarvis.WaveView android:id="@+id/wave"
-                        android:layout_width="match_parent" android:layout_height="26dp"
-                        android:layout_marginTop="6dp" />
-
-                    <LinearLayout
-                        android:layout_width="match_parent" android:layout_height="54dp"
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="54dp"
                         android:layout_marginLeft="16dp" android:layout_marginRight="16dp"
-                        android:layout_marginTop="14dp"
-                        android:background="@drawable/bg_input"
+                        android:layout_marginTop="12dp" android:background="@drawable/bg_input"
                         android:gravity="center_vertical" android:paddingLeft="8dp" android:paddingRight="6dp">
-                        <ImageView
-                            android:layout_width="38dp" android:layout_height="38dp"
-                            android:padding="9dp" android:src="@drawable/ic_spark" android:tint="#b07cff" />
+                        <ImageView android:layout_width="38dp" android:layout_height="38dp"
+                            android:padding="9dp" android:src="@drawable/ic_spark" android:tint="#35d0ff" />
                         <EditText android:id="@+id/edtAsk"
                             android:layout_width="0dp" android:layout_height="match_parent"
                             android:layout_weight="1" android:background="@null"
-                            android:hint="Ask me anything..." android:textColorHint="#8d8bc0"
-                            android:textColor="#FFFFFF" android:textSize="16sp"
-                            android:singleLine="true" android:imeOptions="actionSend"
-                            android:paddingLeft="8dp" />
+                            android:hint="Ask me anything..." android:textColorHint="?attr/cSub"
+                            android:textColor="?attr/cText" android:textSize="16sp"
+                            android:singleLine="true" android:imeOptions="actionSend" android:paddingLeft="8dp" />
                         <ImageView android:id="@+id/btnSend"
                             android:layout_width="56dp" android:layout_height="42dp"
                             android:background="@drawable/bg_send" android:padding="10dp"
                             android:src="@drawable/ic_send" android:tint="#FFFFFF" />
                     </LinearLayout>
 
-                    <LinearLayout
-                        android:layout_width="match_parent" android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:layout_marginLeft="12dp" android:layout_marginRight="12dp"
-                        android:layout_marginTop="14dp">
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:orientation="horizontal" android:layout_marginLeft="12dp"
+                        android:layout_marginRight="12dp" android:layout_marginTop="12dp">
                         <TextView android:id="@+id/card1"
-                            android:layout_width="0dp" android:layout_height="84dp" android:layout_weight="1"
+                            android:layout_width="0dp" android:layout_height="64dp" android:layout_weight="1"
                             android:layout_margin="4dp" android:background="@drawable/bg_card"
-                            android:gravity="center" android:text="▶  YouTube"
-                            android:textColor="#d9d6ff" android:textSize="14sp" />
+                            android:gravity="center" android:text="💬  Chat"
+                            android:textColor="?attr/cText" android:textSize="14sp" />
                         <TextView android:id="@+id/card2"
-                            android:layout_width="0dp" android:layout_height="84dp" android:layout_weight="1"
+                            android:layout_width="0dp" android:layout_height="64dp" android:layout_weight="1"
                             android:layout_margin="4dp" android:background="@drawable/bg_card"
-                            android:gravity="center" android:text="♪  گانا"
-                            android:textColor="#d9d6ff" android:textSize="14sp" />
+                            android:gravity="center" android:text="🖼  Create Image"
+                            android:textColor="?attr/cText" android:textSize="14sp" />
                         <TextView android:id="@+id/card3"
-                            android:layout_width="0dp" android:layout_height="84dp" android:layout_weight="1"
+                            android:layout_width="0dp" android:layout_height="64dp" android:layout_weight="1"
                             android:layout_margin="4dp" android:background="@drawable/bg_card"
-                            android:gravity="center" android:text="✉  WhatsApp"
-                            android:textColor="#d9d6ff" android:textSize="14sp" />
+                            android:gravity="center" android:text="🌐  AI Links"
+                            android:textColor="?attr/cText" android:textSize="14sp" />
                     </LinearLayout>
+
+                    <LinearLayout android:id="@+id/appsRow" android:layout_width="match_parent"
+                        android:layout_height="wrap_content" android:orientation="horizontal"
+                        android:layout_marginLeft="12dp" android:layout_marginRight="12dp"
+                        android:layout_marginTop="6dp" />
                 </LinearLayout>
             </ScrollView>
 
             <!-- CHAT -->
-            <ScrollView android:id="@+id/pageChat"
-                android:layout_width="match_parent" android:layout_height="match_parent"
-                android:visibility="gone" android:padding="18dp">
-                <TextView android:id="@+id/txtChat"
-                    android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:textColor="#e6e4ff" android:textSize="17sp"
-                    android:lineSpacingExtra="6dp" android:paddingBottom="120dp" />
-            </ScrollView>
+            <LinearLayout android:id="@+id/pageChat" android:layout_width="match_parent"
+                android:layout_height="match_parent" android:orientation="vertical"
+                android:visibility="gone" android:padding="14dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:gravity="center_vertical" android:paddingBottom="8dp">
+                    <ImageView android:id="@+id/chatAvatar" android:layout_width="44dp" android:layout_height="44dp" />
+                    <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:orientation="vertical" android:layout_marginLeft="12dp">
+                        <TextView android:id="@+id/chatTitle" android:layout_width="wrap_content"
+                            android:layout_height="wrap_content" android:textColor="?attr/cText"
+                            android:textSize="18sp" android:textStyle="bold" />
+                        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                            android:text="Here to help" android:textColor="?attr/cAccent" android:textSize="12sp" />
+                    </LinearLayout>
+                </LinearLayout>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="52dp"
+                    android:background="@drawable/bg_input" android:gravity="center_vertical"
+                    android:paddingLeft="14dp" android:paddingRight="6dp">
+                    <EditText android:id="@+id/edtChat"
+                        android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+                        android:background="@null" android:hint="جارویس سے بات کریں…"
+                        android:textColorHint="?attr/cSub" android:textColor="?attr/cText"
+                        android:textSize="16sp" android:singleLine="true" android:imeOptions="actionSend" />
+                    <ImageView android:id="@+id/btnChatSend"
+                        android:layout_width="52dp" android:layout_height="40dp"
+                        android:background="@drawable/bg_send" android:padding="10dp"
+                        android:src="@drawable/ic_send" android:tint="#FFFFFF" />
+                </LinearLayout>
+                <ScrollView android:id="@+id/chatScroll" android:layout_width="match_parent"
+                    android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="8dp">
+                    <TextView android:id="@+id/txtChat" android:layout_width="match_parent"
+                        android:layout_height="wrap_content" android:textColor="?attr/cText"
+                        android:textSize="17sp" android:lineSpacingExtra="6dp" android:paddingBottom="120dp" />
+                </ScrollView>
+            </LinearLayout>
 
             <!-- HISTORY -->
-            <ScrollView android:id="@+id/pageHistory"
-                android:layout_width="match_parent" android:layout_height="match_parent"
-                android:visibility="gone" android:padding="18dp">
-                <TextView android:id="@+id/txtHistory"
-                    android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:textColor="#c9c6f5" android:textSize="16sp"
-                    android:lineSpacingExtra="6dp" android:paddingBottom="120dp" />
+            <ScrollView android:id="@+id/pageHistory" android:layout_width="match_parent"
+                android:layout_height="match_parent" android:visibility="gone" android:padding="18dp">
+                <TextView android:id="@+id/txtHistory" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:textColor="?attr/cSub"
+                    android:textSize="16sp" android:lineSpacingExtra="6dp" android:paddingBottom="120dp" />
             </ScrollView>
 
-            <!-- SETTINGS -->
-            <ScrollView android:id="@+id/pageSettings"
-                android:layout_width="match_parent" android:layout_height="match_parent"
-                android:visibility="gone">
-                <LinearLayout
-                    android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:orientation="vertical" android:padding="18dp"
-                    android:paddingBottom="130dp">
-
-                    <TextView style="@style/Lbl" android:text="Gemini Key" />
-                    <EditText android:id="@+id/setKey" style="@style/Fld" android:singleLine="true" />
-
-                    <TextView style="@style/Lbl" android:text="آپ کا نام (جارویس اسی نام سے بلائے گا)" />
-                    <EditText android:id="@+id/setName" style="@style/Fld" android:singleLine="true" />
-
-                    <TextView style="@style/Lbl" android:text="Contacts — ہر لائن:  bhai=923001234567" />
-                    <EditText android:id="@+id/setContacts" style="@style/Fld"
-                        android:minLines="4" android:gravity="top" />
-
-                    <TextView style="@style/Lbl" android:text="آپ کے بارے میں (Profile)" />
-                    <EditText android:id="@+id/setProfile" style="@style/Fld"
-                        android:minLines="4" android:gravity="top" />
-
-                    <RadioGroup android:id="@+id/setLang"
-                        android:layout_width="match_parent" android:layout_height="wrap_content"
-                        android:orientation="horizontal" android:layout_marginTop="10dp">
-                        <RadioButton android:id="@+id/langUr" android:text="اردو"
-                            android:textColor="#FFFFFF" android:layout_width="wrap_content" android:layout_height="wrap_content" />
-                        <RadioButton android:id="@+id/langHi" android:text="हिन्दी"
-                            android:textColor="#FFFFFF" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                            android:layout_marginLeft="20dp" />
-                    </RadioGroup>
-
-                    <TextView android:id="@+id/btnSave" style="@style/Btn" android:text="✔  Save" />
-                    <TextView android:id="@+id/btnOverlay" style="@style/Btn" android:text="1) Display over other apps (ضروری)" />
-                    <TextView android:id="@+id/btnBattery" style="@style/Btn" android:text="2) Battery: Don't optimize (ضروری)" />
-                    <TextView android:id="@+id/btnAcc" style="@style/Btn" android:text="3) Accessibility: WhatsApp Send auto" />
-                    <TextView android:id="@+id/txtPerm"
-                        android:layout_width="match_parent" android:layout_height="wrap_content"
-                        android:textColor="#8d8bc0" android:textSize="13sp" android:layout_marginTop="12dp" />
+            <!-- SETTINGS LIST -->
+            <ScrollView android:id="@+id/pageSettings" android:layout_width="match_parent"
+                android:layout_height="match_parent" android:visibility="gone" android:scrollbars="none">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="vertical" android:padding="16dp" android:paddingBottom="130dp">
+                    <ImageView android:id="@+id/avatarSet" android:layout_width="112dp" android:layout_height="112dp"
+                        android:layout_gravity="center_horizontal" />
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:gravity="center" android:text="Hello Jarvis" android:textColor="?attr/cText"
+                        android:textSize="22sp" android:textStyle="bold" android:layout_marginTop="8dp"
+                        android:shadowColor="#9900b4ff" android:shadowRadius="12" />
+                    <TextView android:id="@+id/txtBigName" android:layout_width="match_parent"
+                        android:layout_height="wrap_content" android:gravity="center"
+                        android:textColor="#f5c04a" android:textSize="30sp" android:textStyle="bold" />
+                    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:gravity="center" android:text="Customize your AI experience"
+                        android:textColor="?attr/cSub" android:textSize="13sp" />
+                    <LinearLayout android:id="@+id/setList" android:layout_width="match_parent"
+                        android:layout_height="wrap_content" android:orientation="vertical" />
                 </LinearLayout>
             </ScrollView>
+
+            <!-- SETTINGS SUB PAGES -->
+            <LinearLayout android:id="@+id/pageSub" android:layout_width="match_parent"
+                android:layout_height="match_parent" android:orientation="vertical" android:visibility="gone">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:gravity="center_vertical" android:padding="14dp">
+                    <ImageView android:id="@+id/btnBack" android:layout_width="44dp" android:layout_height="44dp"
+                        android:background="@drawable/bg_round_btn" android:padding="12dp"
+                        android:src="@drawable/ic_back" android:tint="?attr/cAccent" />
+                    <TextView android:id="@+id/txtSubTitle" android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" android:layout_marginLeft="14dp"
+                        android:textColor="?attr/cText" android:textSize="22sp" android:textStyle="bold" />
+                </LinearLayout>
+                <ScrollView android:layout_width="match_parent" android:layout_height="0dp"
+                    android:layout_weight="1" android:scrollbars="none">
+                    <FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:paddingLeft="16dp" android:paddingRight="16dp" android:paddingBottom="130dp">
+
+                        <LinearLayout android:id="@+id/subConn" style="@style/Sub">
+                            <TextView style="@style/Lbl" android:text="Gemini Key (مفت، Google AI Studio سے)" />
+                            <EditText android:id="@+id/setKey" style="@style/Fld" android:singleLine="true" android:inputType="textPassword" />
+                        </LinearLayout>
+
+                        <LinearLayout android:id="@+id/subVoice" style="@style/Sub">
+                            <TextView style="@style/Lbl" android:text="آواز کا انداز" />
+                            <RadioGroup android:id="@+id/setPitch" android:layout_width="match_parent"
+                                android:layout_height="wrap_content" android:orientation="horizontal">
+                                <RadioButton android:id="@+id/pRobot" style="@style/Rb" android:text="🤖 روبوٹ" />
+                                <RadioButton android:id="@+id/pGirl" style="@style/Rb" android:text="لڑکی" />
+                                <RadioButton android:id="@+id/pNormal" style="@style/Rb" android:text="عام" />
+                                <RadioButton android:id="@+id/pBoy" style="@style/Rb" android:text="لڑکا" />
+                            </RadioGroup>
+                            <TextView style="@style/Lbl" android:text="بولنے کی رفتار" />
+                            <RadioGroup android:id="@+id/setSpeed" android:layout_width="match_parent"
+                                android:layout_height="wrap_content" android:orientation="horizontal">
+                                <RadioButton android:id="@+id/sSlow" style="@style/Rb" android:text="آہستہ" />
+                                <RadioButton android:id="@+id/sNormal" style="@style/Rb" android:text="درمیانی" />
+                                <RadioButton android:id="@+id/sFast" style="@style/Rb" android:text="تیز" />
+                            </RadioGroup>
+                            <TextView style="@style/Lbl" android:text="آواز کی بلندی (Voice volume)" />
+                            <SeekBar android:id="@+id/setVol" android:layout_width="match_parent"
+                                android:layout_height="wrap_content" android:max="100" android:layout_marginTop="8dp" />
+                            <TextView style="@style/Lbl" android:text="جواب کا انداز (Response style)" />
+                            <RadioGroup android:id="@+id/setStyle" android:layout_width="match_parent"
+                                android:layout_height="wrap_content" android:orientation="horizontal">
+                                <RadioButton android:id="@+id/stShort" style="@style/Rb" android:text="مختصر" />
+                                <RadioButton android:id="@+id/stBal" style="@style/Rb" android:text="درمیانہ" />
+                                <RadioButton android:id="@+id/stLong" style="@style/Rb" android:text="تفصیلی" />
+                            </RadioGroup>
+                            <TextView style="@style/Lbl" android:text="شخصیت (Personality)" />
+                            <RadioGroup android:id="@+id/setPersona" android:layout_width="match_parent"
+                                android:layout_height="wrap_content" android:orientation="vertical">
+                                <RadioButton android:id="@+id/peNormal" style="@style/Rb" android:text="عام" />
+                                <RadioButton android:id="@+id/peFriendly" style="@style/Rb" android:text="دوستانہ (بھائی جیسا)" />
+                                <RadioButton android:id="@+id/peFunny" style="@style/Rb" android:text="ہنس مکھ" />
+                                <RadioButton android:id="@+id/peSerious" style="@style/Rb" android:text="سنجیدہ" />
+                            </RadioGroup>
+                            <Switch android:id="@+id/setAuto" android:layout_width="match_parent"
+                                android:layout_height="wrap_content" android:layout_marginTop="16dp"
+                                android:textColor="?attr/cText" android:text="ایپ کھلتے ہی جارویس سننا شروع کرے" />
+                            <TextView style="@style/Lbl" android:text="زبان" />
+                            <RadioGroup android:id="@+id/setLang" android:layout_width="match_parent"
+                                android:layout_height="wrap_content" android:orientation="horizontal">
+                                <RadioButton android:id="@+id/langUr" style="@style/Rb" android:text="اردو" />
+                                <RadioButton android:id="@+id/langHi" style="@style/Rb" android:text="हिन्दी" />
+                            </RadioGroup>
+                            <TextView android:id="@+id/btnVoice" style="@style/Btn" android:text="🔊  Voice list میں سے چنیں" />
+                            <TextView android:id="@+id/btnTest" style="@style/Btn" android:text="▶  آواز سنیں (Test)" />
+                        </LinearLayout>
+
+                        <LinearLayout android:id="@+id/subMem" style="@style/Sub">
+                            <TextView style="@style/Lbl" android:text="یادیں (Memories) — جارویس انہیں یاد رکھے گا، ہر لائن ایک بات" />
+                            <EditText android:id="@+id/setMem" style="@style/Fld" android:minLines="5" android:gravity="top" />
+                            <TextView style="@style/Lbl" android:text="آپ کے بارے میں اضافی (Profile)" />
+                            <EditText android:id="@+id/setProfile" style="@style/Fld" android:minLines="4" android:gravity="top" />
+                            <TextView android:id="@+id/btnClearHist" style="@style/Btn" android:text="🗑  Chat History صاف کریں" />
+                        </LinearLayout>
+
+                        <LinearLayout android:id="@+id/subContacts" style="@style/Sub">
+                            <TextView style="@style/Lbl" android:text="Contacts — ہر لائن:  bhai,بھائی=923001234567" />
+                            <EditText android:id="@+id/setContacts" style="@style/Fld" android:minLines="6" android:gravity="top" />
+                        </LinearLayout>
+
+                        <LinearLayout android:id="@+id/subLinks" style="@style/Sub">
+                            <TextView style="@style/Lbl" android:text="AI Links — ہر لائن:  نام=لنک" />
+                            <EditText android:id="@+id/setLinks" style="@style/Fld" android:minLines="6" android:gravity="top" />
+                        </LinearLayout>
+
+                        <LinearLayout android:id="@+id/subLook" style="@style/Sub">
+                            <TextView style="@style/Lbl" android:text="Display" />
+                            <RadioGroup android:id="@+id/setTheme" android:layout_width="match_parent"
+                                android:layout_height="wrap_content" android:orientation="horizontal">
+                                <RadioButton android:id="@+id/thDark" style="@style/Rb" android:text="⚫ Black" />
+                                <RadioButton android:id="@+id/thLight" style="@style/Rb" android:text="⚪ White" />
+                            </RadioGroup>
+                            
+                        </LinearLayout>
+
+                        <LinearLayout android:id="@+id/subPhone" style="@style/Sub">
+                            <TextView android:id="@+id/btnOverlay" style="@style/Btn" android:text="1) Display over other apps (ضروری)" />
+                            <TextView android:id="@+id/btnBattery" style="@style/Btn" android:text="2) Battery: Don't optimize (ضروری)" />
+                            <TextView android:id="@+id/btnAcc" style="@style/Btn" android:text="3) Accessibility: WhatsApp Send auto" />
+                            <TextView android:id="@+id/txtPerm" android:layout_width="match_parent"
+                                android:layout_height="wrap_content" android:textColor="?attr/cSub"
+                                android:textSize="14sp" android:layout_marginTop="14dp" />
+                        </LinearLayout>
+
+                        <LinearLayout android:id="@+id/subAbout" style="@style/Sub">
+                            <TextView android:id="@+id/txtAbout" android:layout_width="match_parent"
+                                android:layout_height="wrap_content" android:textColor="?attr/cText"
+                                android:textSize="16sp" android:lineSpacingExtra="8dp" android:layout_marginTop="10dp" />
+                        </LinearLayout>
+                    </FrameLayout>
+                </ScrollView>
+            </LinearLayout>
         </FrameLayout>
     </LinearLayout>
 
     <!-- bottom nav -->
-    <FrameLayout
-        android:layout_width="match_parent" android:layout_height="108dp"
+    <FrameLayout android:layout_width="match_parent" android:layout_height="108dp"
         android:layout_gravity="bottom" android:paddingLeft="14dp" android:paddingRight="14dp"
         android:paddingBottom="12dp">
-        <LinearLayout
-            android:layout_width="match_parent" android:layout_height="72dp"
+        <LinearLayout android:layout_width="match_parent" android:layout_height="72dp"
             android:layout_gravity="bottom" android:background="@drawable/bg_nav"
             android:orientation="horizontal" android:gravity="center_vertical">
             <LinearLayout android:id="@+id/navHome" style="@style/Nav">
@@ -209,9 +345,8 @@
                 <TextView android:id="@+id/tvSettings" style="@style/NavTv" android:text="Settings" />
             </LinearLayout>
         </LinearLayout>
-        <ImageView android:id="@+id/btnCenter"
-            android:layout_width="76dp" android:layout_height="76dp"
-            android:layout_gravity="top|center_horizontal"
-            android:background="@drawable/bg_center_btn" />
+        <ImageView android:id="@+id/btnCenter" android:layout_width="76dp" android:layout_height="76dp"
+            android:layout_gravity="top|center_horizontal" android:background="@drawable/bg_photo_gold"
+            android:padding="4dp" android:scaleType="centerCrop" />
     </FrameLayout>
 </FrameLayout>

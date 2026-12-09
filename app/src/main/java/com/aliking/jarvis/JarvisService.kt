@@ -52,8 +52,21 @@ class JarvisService : Service() {
     private var warnedOverlay = false
     private val hist = mutableListOf<Pair<String, String>>()
     private var audio: AudioManager? = null
+    private var busySince = 0L
+    private var speakSince = 0L
+    private var lastListen = 0L
+    private val dog = object : Runnable {
+        override fun run() {
+            if (stopped) return
+            val now = System.currentTimeMillis()
+            if (busy && now - busySince > 40000) { busy = false; pending = null }
+            if (speaking && now - speakSince > 90000) { speaking = false; try { tts?.stop() } catch (e: Exception) { } }
+            if (!busy && !speaking && now - lastListen > 25000) startListening()
+            main.postDelayed(this, 10000)
+        }
+    }
 
-    private val YES = listOf("ہاں", "جی", "جی ہاں", "yes", "haan", "han", "ji", "ok", "okay", "اوکے", "ٹھیک", "بھیج دو", "بھیج دیں", "हाँ", "हां", "जी", "ठीक", "भेज दो")
+    private val YES = listOf("ہاں", "جی", "جی ہاں", "yes", "haan", "han", "ji", "ok", "okay", "اوکے", "ٹھیک", "بھیج دو", "بھیج دیں", "بھیجو", "بھیج", "send", "bhej do", "bhejo", "کر دو", "بھیج دے", "हाँ", "हां", "जी", "ठीक", "भेज दो")
     private val NO = listOf("نہیں", "نہ", "نا ", "no", "nahi", "nahin", "نہ کرو", "رک", "نہیں بھیجو", "नहीं", "मत", "रुको")
     private val WAKE = listOf("جارویس", "جاروس", "جارویز", "جارویس", "jarvis", "जार्विस", "जारविस", "जार्वीस", "جاروز", "جارِس")
     private val MEDIA_QUIET_MS = 10 * 60 * 1000L
@@ -72,7 +85,7 @@ class JarvisService : Service() {
                     r = t.setLanguage(Locale("hi", "IN"))
                     if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) t.setLanguage(Locale.ENGLISH)
                 }
-                t.setSpeechRate(0.95f)
+                applyVoice()
                 t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(id: String?) {}
                     override fun onDone(id: String?) { main.post { speaking = false; afterSpeak() } }
@@ -89,6 +102,7 @@ class JarvisService : Service() {
         running = true
         stopped = false
         muteBeep(true)
+        main.removeCallbacks(dog); main.postDelayed(dog, 10000)
         emit("state", "listening")
         val typed = intent?.getStringExtra("typed")
         if (!typed.isNullOrBlank()) {
@@ -107,6 +121,17 @@ class JarvisService : Service() {
         val n = Prefs.name(this)
         val s = if (Prefs.lang(this) == "hi") "हाँ $n सर, मैं सुन रहा हूँ।" else "جی $n سر، میں سن رہا ہوں۔"
         speak(s)
+    }
+
+    private fun applyVoice() {
+        val t = tts ?: return
+        val pitch = when (Prefs.get(this, "pitch", "robot")) { "boy" -> 0.8f; "normal" -> 1.0f; "girl" -> 1.25f; else -> 0.55f }
+        val speed = when (Prefs.get(this, "speed", "normal")) { "slow" -> 0.8f; "fast" -> 1.15f; else -> 0.95f }
+        t.setPitch(pitch); t.setSpeechRate(speed)
+        val vn = Prefs.get(this, "voice")
+        if (vn.isNotBlank()) {
+            try { t.voices?.firstOrNull { it.name == vn }?.let { t.voice = it } } catch (e: Exception) { }
+        }
     }
 
     private fun startFg() {
@@ -142,6 +167,7 @@ class JarvisService : Service() {
             emit("jarvis", "اس فون پر آواز پہچاننے والی سروس (Google) نہیں ملی۔")
             return
         }
+        lastListen = System.currentTimeMillis()
         try {
             recognizer?.destroy()
             recognizer = SpeechRecognizer.createSpeechRecognizer(this)
@@ -172,6 +198,8 @@ class JarvisService : Service() {
             i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (Prefs.lang(this) == "hi") "hi-IN" else "ur-PK")
             i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+            i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 900L)
+            i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 700L)
             i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
             recognizer!!.startListening(i)
         } catch (e: Exception) {
@@ -212,10 +240,11 @@ class JarvisService : Service() {
         val p = pending
         if (p != null) {
             pending = null
-            if (has(text, YES)) { speak(done(p)); execute(p); return }
+            if (has(text, YES)) { execute(p); speak(done(p)); return }
             if (has(text, NO)) { speak(if (Prefs.lang(this) == "hi") "ठीक है, रद्द कर दिया।" else "ٹھیک ہے، منسوخ کر دیا۔"); return }
         }
         busy = true
+        busySince = System.currentTimeMillis()
         emit("state", "thinking")
         recognizer?.cancel()
         Thread {
@@ -246,8 +275,8 @@ class JarvisService : Service() {
                 pending = r
                 r.put("number", num)
                 val ask = if (Prefs.lang(this) == "hi")
-                    "${r.optString("contact")} को यह भेज दूँ: ${r.optString("text")}। हाँ या नहीं?"
-                else "${r.optString("contact")} کو یہ پیغام بھیج دوں: ${r.optString("text")}۔ ہاں یا نہیں؟"
+                    "${r.optString("contact")} को भेज दूँ: ${r.optString("text")}। हाँ?"
+                else "${r.optString("contact")} کو بھیج دوں: ${r.optString("text")}؟ ہاں؟"
                 speak(ask)
             }
             "youtube", "open", "search", "call" -> {
@@ -255,6 +284,11 @@ class JarvisService : Service() {
                 execute(r)
                 if (action == "youtube" && r.optString("query").isNotBlank())
                     wakeOnlyUntil = System.currentTimeMillis() + MEDIA_QUIET_MS
+            }
+            "remember" -> {
+                val t = r.optString("text").trim()
+                if (t.isNotEmpty()) Prefs.put(this, "memories", (Prefs.get(this, "memories") + "\n" + t).trim())
+                speak(say.ifBlank { "ٹھیک ہے، یاد رکھ لیا۔" } + " " + follow)
             }
             "stop" -> {
                 speak(say.ifBlank { "اللہ حافظ" })
@@ -285,11 +319,15 @@ class JarvisService : Service() {
         speaking = true
         emit("state", "speaking")
         recognizer?.cancel()
-        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "u" + System.nanoTime())
+        speakSince = System.currentTimeMillis()
+        val bd = Bundle()
+        bd.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, (Prefs.get(this, "volume", "90").toIntOrNull() ?: 90).coerceIn(10, 100) / 100f)
+        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, bd, "u" + System.nanoTime())
     }
 
     override fun onDestroy() {
         stopped = true
+        main.removeCallbacks(dog)
         running = false
         muteBeep(false)
         try { recognizer?.destroy() } catch (e: Exception) { }

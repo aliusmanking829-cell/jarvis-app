@@ -1,8 +1,21 @@
 <resources>
     <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="cBg1">#01040c</item><item name="cBg2">#02091a</item><item name="cBg3">#041636</item>
+        <item name="cCard">#06182c</item><item name="cStroke">#1ea8ff</item><item name="cGlow">#3300b4ff</item>
+        <item name="cNav">#07162c</item><item name="cText">#E8F6FF</item><item name="cSub">#7fb6d9</item>
+        <item name="cAccent">#35d0ff</item>
         <item name="android:windowBackground">@drawable/bg_main</item>
-        <item name="android:statusBarColor">#050818</item>
-        <item name="android:navigationBarColor">#0a0a22</item>
-        <item name="android:textColor">#FFFFFF</item>
+        <item name="android:statusBarColor">#01040c</item>
+        <item name="android:navigationBarColor">#041636</item>
+    </style>
+    <style name="AppThemeLight" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="cBg1">#eef7ff</item><item name="cBg2">#e3f1ff</item><item name="cBg3">#d3e8fb</item>
+        <item name="cCard">#FFFFFF</item><item name="cStroke">#3aa7ee</item><item name="cGlow">#2200b4ff</item>
+        <item name="cNav">#FFFFFF</item><item name="cText">#0b2540</item><item name="cSub">#4a6b8a</item>
+        <item name="cAccent">#0a7ad6</item>
+        <item name="android:windowBackground">@drawable/bg_main</item>
+        <item name="android:statusBarColor">#eef7ff</item>
+        <item name="android:navigationBarColor">#d3e8fb</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 </resources>

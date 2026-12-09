@@ -1,0 +1,6 @@
+<resources>
+    <attr name="cBg1" format="color"/><attr name="cBg2" format="color"/><attr name="cBg3" format="color"/>
+    <attr name="cCard" format="color"/><attr name="cStroke" format="color"/><attr name="cNav" format="color"/>
+    <attr name="cText" format="color"/><attr name="cSub" format="color"/>
+    <attr name="cGlow" format="color"/><attr name="cAccent" format="color"/>
+</resources>

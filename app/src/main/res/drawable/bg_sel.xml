@@ -1,0 +1,3 @@
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="?attr/cCard"/><stroke android:width="2dp" android:color="#f5c04a"/><corners android:radius="16dp"/>
+</shape>

@@ -11,7 +11,7 @@ import kotlin.math.sin
 
 class WaveView(c: Context, a: AttributeSet?) : View(c, a) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFFA66BFF.toInt(); strokeCap = Paint.Cap.ROUND
+        color = 0xFF35D0FF.toInt(); strokeCap = Paint.Cap.ROUND
     }
     private var phase = 0f
     private var active = false

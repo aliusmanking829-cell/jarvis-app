@@ -9,8 +9,16 @@ android {
         applicationId = "com.aliking.jarvis"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 8
+        versionName = "1.7"
+    }
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("jarvis.jks")
+            storePassword = "jarvis123"
+            keyAlias = "jarvis"
+            keyPassword = "jarvis123"
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
