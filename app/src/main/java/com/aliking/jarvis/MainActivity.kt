@@ -19,7 +19,9 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.net.TrafficStats
 import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.view.Gravity
@@ -37,6 +39,8 @@ import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.sin
@@ -57,7 +61,7 @@ class MainActivity : Activity() {
     private lateinit var chatScroll: ScrollView
     private lateinit var avatarHome: ImageView
     private lateinit var pageSub: View
-    private val subs = listOf(R.id.subConn, R.id.subVoice, R.id.subMem, R.id.subContacts, R.id.subLinks, R.id.subLook, R.id.subPhone, R.id.subAbout)
+    private val subs = listOf(R.id.subConn, R.id.subVoice, R.id.subMem, R.id.subContacts, R.id.subLinks, R.id.subLook, R.id.subPhone, R.id.subPerm, R.id.subAbout)
     private var avAnim: ValueAnimator? = null
     private var inSub = false
     private var voiceTts: TextToSpeech? = null
@@ -69,11 +73,21 @@ class MainActivity : Activity() {
         override fun run() { updateStats(); handler.postDelayed(this, 2500) }
     }
     private val d get() = resources.displayMetrics.density
+    private var lastRx = 0L
+    private var lastNetT = 0L
+    @Volatile private var liveMbps = 0.0
+    @Volatile private var testMbps = 0.0
+    @Volatile private var testing = false
+    private var lastTest = 0L
+    private fun tr(en: String) = T.t(this, en)
 
     override fun onCreate(b: Bundle?) {
         setTheme(Ui.theme(this))
         super.onCreate(b)
         setContentView(R.layout.activity_main)
+        T.apply(this, findViewById(android.R.id.content))
+        // v1.8: links are replaced once by the King Pro Six link
+        if (Prefs.get(this, "mig18") != "1") { Prefs.put(this, "links", Prefs.DEFAULT_LINKS); Prefs.put(this, "mig18", "1") }
         status = findViewById(R.id.txtStatus)
         waveL = findViewById(R.id.waveL)
         waveR = findViewById(R.id.waveR)
@@ -105,26 +119,16 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.card1).setOnClickListener { select(1); edtChat.requestFocus() }
         findViewById<View>(R.id.card2).setOnClickListener { startActivity(Intent(this, ImageEditActivity::class.java)) }
         findViewById<View>(R.id.card3).setOnClickListener { showLinks() }
+        findViewById<View>(R.id.btnPermNext).setOnClickListener { grantNext() }
 
         findViewById<View>(R.id.btnVoice).setOnClickListener { pickVoice() }
         findViewById<View>(R.id.btnTest).setOnClickListener { testVoice() }
         findViewById<View>(R.id.btnClearHist).setOnClickListener {
             Prefs.put(this, "history", ""); JarvisService.chat.setLength(0)
-            Toast.makeText(this, "History صاف ہو گئی", Toast.LENGTH_SHORT).show(); refreshChat(); refreshHistory()
+            Toast.makeText(this, tr("History cleared"), Toast.LENGTH_SHORT).show(); refreshChat(); refreshHistory()
         }
-        findViewById<View>(R.id.btnOverlay).setOnClickListener {
-            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
-        }
-        findViewById<View>(R.id.btnBattery).setOnClickListener {
-            try {
-                startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
-            } catch (e: Exception) {
-                startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-            }
-        }
-        findViewById<View>(R.id.btnAcc).setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
 
-        for (id in listOf(R.id.subConn, R.id.subVoice, R.id.subMem, R.id.subContacts, R.id.subLinks, R.id.subLook)) addSave(findViewById(id))
+        for (id in listOf(R.id.subConn, R.id.subVoice, R.id.subMem, R.id.subContacts, R.id.subLinks, R.id.subLook, R.id.subPhone)) addSave(findViewById(id))
 
         loadSettings()
         waveL.setActive(true); waveR.setActive(true)
@@ -136,21 +140,23 @@ class MainActivity : Activity() {
             checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startJarvis(null)
         if (Prefs.get(this, "key").isBlank()) {
             select(3); openSub(R.id.subConn, "Connections")
-            Toast.makeText(this, "پہلے Gemini key ڈالیں اور Save دبائیں", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, tr("Add your Gemini key first, then press Save"), Toast.LENGTH_LONG).show()
         }
     }
 
     override fun onResume() {
         super.onResume()
+        JarvisService.appVisible = true; JarvisService.bubbleRefresh()
         JarvisService.listener = { role, _ -> if (role == "state") applyState(JarvisService.state) else refreshChat() }
         applyState(if (JarvisService.running) JarvisService.state else "idle")
-        refreshChat(); refreshHistory(); updatePerm()
+        refreshChat(); refreshHistory()
         if (!inSub) buildList()
         hud.run(true)
         handler.post(poll)
     }
 
     override fun onPause() {
+        JarvisService.appVisible = false; JarvisService.bubbleRefresh()
         JarvisService.listener = null
         handler.removeCallbacks(poll)
         hud.run(false)
@@ -181,7 +187,38 @@ class MainActivity : Activity() {
             val n = cm.activeNetwork
             hud.online = n != null && cm.getNetworkCapabilities(n)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
             hud.cpuLabel = cpuLabel()
+            val now = SystemClock.elapsedRealtime()
+            val rx = TrafficStats.getTotalRxBytes()
+            if (lastNetT > 0 && rx >= 0 && lastRx >= 0) {
+                val dt = (now - lastNetT) / 1000.0
+                if (dt > 0) liveMbps = (rx - lastRx) * 8 / 1e6 / dt
+            }
+            lastRx = rx; lastNetT = now
+            if (hud.online && !testing && now - lastTest > 20000) speedTest()
+            val v = maxOf(liveMbps, testMbps)
+            hud.netText = "↓ " + if (v < 1.0) "${(v * 1000).toInt()} Kbps" else String.format(Locale.US, "%.1f Mbps", v)
         } catch (e: Exception) { }
+    }
+
+    private fun speedTest() {
+        testing = true
+        lastTest = SystemClock.elapsedRealtime()
+        Thread {
+            try {
+                val con = URL("https://speed.cloudflare.com/__down?bytes=300000").openConnection() as HttpURLConnection
+                con.connectTimeout = 4000; con.readTimeout = 6000
+                con.inputStream.use { ins ->
+                    val buf = ByteArray(16384)
+                    var r = ins.read(buf)
+                    val t0 = System.nanoTime()
+                    var n = 0L
+                    while (r >= 0) { n += r; r = ins.read(buf) }
+                    val sec = (System.nanoTime() - t0) / 1e9
+                    if (sec > 0.01 && n > 0) testMbps = n * 8 / 1e6 / sec
+                }
+            } catch (e: Exception) { }
+            testing = false
+        }.start()
     }
 
     private fun cpuLabel(): String {
@@ -255,16 +292,16 @@ class MainActivity : Activity() {
         hud.listening = lis; hud.speaking = spk
         waveL.setActive(true); waveR.setActive(true)
         status.text = when (s) {
-            "listening" -> "سن رہا ہوں…"
-            "thinking" -> "سوچ رہا ہوں…"
-            "speaking" -> "بول رہا ہوں…"
-            else -> "Tap to Talk"
+            "listening" -> tr("Listening…")
+            "thinking" -> tr("Thinking…")
+            "speaking" -> tr("Speaking…")
+            else -> tr("Tap to Talk")
         }
         if (s == "idle") stopAvatarAnim() else animateAvatar(spk)
     }
 
     private fun refreshChat() {
-        chat.text = if (JarvisService.chat.isEmpty()) "ابھی کوئی بات چیت نہیں۔\nاوپر لکھ کر یا مائیک دبا کر بات کریں۔" else JarvisService.chat.toString()
+        chat.text = if (JarvisService.chat.isEmpty()) tr("No chat yet.\nType above or tap the mic to talk.") else JarvisService.chat.toString()
         chatScroll.post { chatScroll.fullScroll(View.FOCUS_DOWN) }
     }
 
@@ -281,7 +318,7 @@ class MainActivity : Activity() {
         tvs.forEachIndexed { k, t -> t.setTextColor(if (k == i) acc else sub) }
         ics.forEachIndexed { k, v -> v.setColorFilter(if (k == i) acc else sub) }
         if (i == 2) refreshHistory()
-        if (i == 3) { updatePerm(); buildList() }
+        if (i == 3) { buildList() }
     }
 
     // ---------- bottom shortcut icons ----------
@@ -306,7 +343,7 @@ class MainActivity : Activity() {
             val tv = TextView(this); tv.text = name; tv.textSize = 11f; tv.gravity = Gravity.CENTER
             tv.setTextColor(Ui.color(this, R.attr.cText))
             box.addView(tv, LinearLayout.LayoutParams(-2, -2))
-            box.setOnClickListener { try { click() } catch (e: Exception) { Toast.makeText(this, "$name نہیں کھل سکا", Toast.LENGTH_SHORT).show() } }
+            box.setOnClickListener { try { click() } catch (e: Exception) { Toast.makeText(this, tr("Can't open") + " $name", Toast.LENGTH_SHORT).show() } }
             row.addView(box)
         }
         tile("YouTube", listOf("com.google.android.youtube"), "▶") { Actions.openApp(this, "youtube") }
@@ -326,6 +363,10 @@ class MainActivity : Activity() {
         val items = Prefs.get(this, "links", Prefs.DEFAULT_LINKS).lines().mapNotNull {
             val i = it.indexOf('='); if (i > 0 && it.substring(i + 1).trim().startsWith("http")) it.substring(0, i).trim() to it.substring(i + 1).trim() else null
         }
+        if (items.size == 1) {
+            try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(items[0].second))) } catch (e: Exception) { }
+            return
+        }
         val box = LinearLayout(this); box.orientation = LinearLayout.VERTICAL
         box.setPadding((18 * d).toInt(), (18 * d).toInt(), (18 * d).toInt(), (10 * d).toInt())
         box.background = resources.getDrawable(R.drawable.bg_card, theme)
@@ -340,7 +381,7 @@ class MainActivity : Activity() {
                 try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (e: Exception) { }
             }
         }
-        if (items.isEmpty()) { val t = TextView(this); t.text = "Settings میں AI Links ڈالیں"; t.setTextColor(Ui.color(this, R.attr.cText)); box.addView(t) }
+        if (items.isEmpty()) { val tv = TextView(this); tv.text = tr("Add links in Settings"); tv.setTextColor(Ui.color(this, R.attr.cText)); box.addView(tv) }
         val made = AlertDialog.Builder(this).setView(box).create()
         dlg = made
         made.window?.setBackgroundDrawableResource(android.R.color.transparent)
@@ -355,7 +396,7 @@ class MainActivity : Activity() {
             runOnUiThread {
                 val x = voiceTts
                 if (st == TextToSpeech.SUCCESS && x != null) { ttsReady = true; cb(x) }
-                else Toast.makeText(this, "Voice سروس نہیں ملی", Toast.LENGTH_LONG).show()
+                else Toast.makeText(this, tr("Voice service not found"), Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -368,18 +409,22 @@ class MainActivity : Activity() {
         findViewById<RadioButton>(R.id.pGirl).isChecked -> "girl"
         else -> "robot"
     }
+    private fun selectedLang() = when {
+        findViewById<RadioButton>(R.id.langHi).isChecked -> "hi"
+        findViewById<RadioButton>(R.id.langEn).isChecked -> "en"
+        else -> "ur"
+    }
     private fun selectedSpeed() = if (findViewById<RadioButton>(R.id.sSlow).isChecked) "slow" else if (findViewById<RadioButton>(R.id.sFast).isChecked) "fast" else "normal"
 
     private fun testVoice() {
         withTts { t ->
-            val hi = findViewById<RadioButton>(R.id.langHi).isChecked
-            var r = t.setLanguage(if (hi) Locale("hi", "IN") else Locale("ur", "PK"))
-            if (r < 0) r = t.setLanguage(Locale("hi", "IN"))
+            val sel = selectedLang()
+            var r = t.setLanguage(when (sel) { "hi" -> Locale("hi", "IN"); "en" -> Locale("en", "IN"); else -> Locale("ur", "PK") })
+            if (r < 0) r = t.setLanguage(if (sel == "en") Locale.ENGLISH else Locale("hi", "IN"))
             val vn = Prefs.get(this, "voice")
             if (vn.isNotBlank()) { try { t.voices?.firstOrNull { it.name == vn }?.let { t.voice = it } } catch (e: Exception) { } }
             t.setPitch(pitchVal()); t.setSpeechRate(speedVal())
-            val s = if (hi) "जी अली उस्मान किंग सर, मैं जार्विस हूँ।" else "جی علی عثمان کنگ سر، میں جارویس ہوں۔"
-            t.speak(s, TextToSpeech.QUEUE_FLUSH, null, "demo")
+            t.speak(T.sample(this, sel), TextToSpeech.QUEUE_FLUSH, null, "demo")
         }
     }
 
@@ -389,20 +434,18 @@ class MainActivity : Activity() {
             val ok = vs.filter { it.locale.language in listOf("ur", "hi", "pa", "en") && !it.isNetworkConnectionRequired }
                 .ifEmpty { vs.filter { it.locale.language in listOf("ur", "hi", "pa", "en") } }
                 .sortedBy { it.locale.toString() + it.name }
-            if (ok.isEmpty()) { Toast.makeText(this, "کوئی voice نہیں ملی", Toast.LENGTH_LONG).show(); return@withTts }
+            if (ok.isEmpty()) { Toast.makeText(this, tr("No voice found"), Toast.LENGTH_LONG).show(); return@withTts }
             val names = ok.map { "${it.locale.displayLanguage} (${it.locale.country})  ·  ${it.name}" }.toTypedArray()
-            AlertDialog.Builder(this).setTitle("Voice چنیں").setItems(names) { _, w ->
+            AlertDialog.Builder(this).setTitle(tr("Choose voice")).setItems(names) { _, w ->
                 val v = ok[w]
                 Prefs.put(this, "voice", v.name)
                 try {
                     t.voice = v; t.setPitch(pitchVal()); t.setSpeechRate(speedVal())
-                    val s = if (v.locale.language == "ur") "جی علی عثمان کنگ سر، میں جارویس ہوں۔"
-                            else if (v.locale.language == "hi") "जी अली उस्मान किंग सर, मैं जार्विस हूँ।"
-                            else "Hello Ali King sir, I am Jarvis."
+                    val s = T.sample(this, if (v.locale.language == "ur") "ur" else if (v.locale.language == "hi") "hi" else "en")
                     t.speak(s, TextToSpeech.QUEUE_FLUSH, null, "demo")
                 } catch (e: Exception) { }
-                Toast.makeText(this, "Voice چن لی۔ Save دبائیں", Toast.LENGTH_SHORT).show()
-            }.setNegativeButton("Default voice") { _, _ -> Prefs.put(this, "voice", "") }.show()
+                Toast.makeText(this, tr("Voice selected. Press Save"), Toast.LENGTH_SHORT).show()
+            }.setNegativeButton(tr("Default voice")) { _, _ -> Prefs.put(this, "voice", "") }.show()
         }
     }
 
@@ -418,7 +461,7 @@ class MainActivity : Activity() {
     }
 
     private fun prepare(): Boolean {
-        if (Prefs.get(this, "key").isBlank()) { select(3); openSub(R.id.subConn, "Connections"); Toast.makeText(this, "پہلے Gemini key ڈالیں", Toast.LENGTH_LONG).show(); return false }
+        if (Prefs.get(this, "key").isBlank()) { select(3); openSub(R.id.subConn, "Connections"); Toast.makeText(this, tr("Add your Gemini key first, then press Save"), Toast.LENGTH_LONG).show(); return false }
         val need = mutableListOf<String>()
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) need.add(Manifest.permission.RECORD_AUDIO)
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) need.add(Manifest.permission.POST_NOTIFICATIONS)
@@ -428,15 +471,16 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(c: Int, p: Array<out String>, r: IntArray) {
         super.onRequestPermissionsResult(c, p, r)
+        if (c != 7) { buildPerms(); return }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startJarvis(null)
-        else Toast.makeText(this, "مائیک کی اجازت کے بغیر جارویس نہیں چلے گا", Toast.LENGTH_LONG).show()
+        else Toast.makeText(this, tr("Microphone permission is needed"), Toast.LENGTH_LONG).show()
     }
 
     private fun startJarvis(typed: String?) {
         val i = Intent(this, JarvisService::class.java)
         if (typed != null) i.putExtra("typed", typed)
         startForegroundService(i)
-        if (typed == null) Toast.makeText(this, "جارویس چل پڑا — اب Home دبا کر بول سکتے ہیں", Toast.LENGTH_LONG).show()
+        if (typed == null) Toast.makeText(this, tr("Jarvis is running — now press Home and speak"), Toast.LENGTH_LONG).show()
     }
 
     private fun sendTyped(e: EditText, goChat: Boolean) {
@@ -452,11 +496,11 @@ class MainActivity : Activity() {
     // ---------- settings (grouped list like LIA) ----------
     private fun openSub(id: Int, title: String) {
         for (s in subs) findViewById<View>(s).visibility = if (s == id) View.VISIBLE else View.GONE
-        findViewById<TextView>(R.id.txtSubTitle).text = title
+        findViewById<TextView>(R.id.txtSubTitle).text = t(title)
         pages.forEach { it.visibility = View.GONE }
         pageSub.visibility = View.VISIBLE
         inSub = true
-        if (id == R.id.subPhone) updatePerm()
+        if (id == R.id.subPerm) buildPerms()
     }
 
     private fun buildList() {
@@ -466,32 +510,33 @@ class MainActivity : Activity() {
         val nChat = Prefs.get(this, "history").split("\n").count { it.isNotBlank() }
         val nCon = Prefs.get(this, "contacts").lines().count { it.contains("=") && it.substringAfter("=").any { c -> c.isDigit() } }
         val nLinks = Prefs.get(this, "links", Prefs.DEFAULT_LINKS).lines().count { it.contains("http") }
-        val pitchName = when (Prefs.get(this, "pitch", "robot")) { "girl" -> "لڑکی"; "boy" -> "لڑکا"; "normal" -> "عام"; else -> "روبوٹ" }
-        val ov = Settings.canDrawOverlays(this)
+        val pitchName = tr(when (Prefs.get(this, "pitch", "robot")) { "girl" -> "Girl"; "boy" -> "Boy"; "normal" -> "Normal"; else -> "Robot" })
+        val langName = when (Prefs.lang(this)) { "hi" -> "हिन्दी"; "en" -> "English"; else -> "اردو" }
         group(list, "AI SETTINGS", "Configure your AI assistant", listOf(
-            Row("🔑", "Connections", "Gemini key · " + (if (keyOk) "Ready ✔" else "Not set ✖"), R.id.subConn),
-            Row("🔊", "Voice & language", "$pitchName · ${if (Prefs.lang(this) == "hi") "हिन्दी" else "اردو"} · ${Prefs.get(this, "volume", "90")}%", R.id.subVoice),
-            Row("🧠", "Chats & memory", "$nChat saved chats · یادیں", R.id.subMem),
-            Row("📒", "Contacts", "$nCon numbers", R.id.subContacts),
-            Row("🌐", "AI Links", "$nLinks links", R.id.subLinks)
+            Row("🔑", "Connections", tr("Gemini key") + " · " + (if (keyOk) tr("Ready") + " ✔" else tr("Not set") + " ✖"), R.id.subConn),
+            Row("🔊", "Voice & language", "$pitchName · $langName · ${Prefs.get(this, "volume", "90")}%", R.id.subVoice),
+            Row("🧠", "Chats & memory", "$nChat " + tr("saved chats"), R.id.subMem),
+            Row("📒", "Contacts", "$nCon " + tr("numbers"), R.id.subContacts),
+            Row("🌐", "Links", "$nLinks " + tr("links"), R.id.subLinks)
         ))
         group(list, "APP SETTINGS", "Appearance and behavior", listOf(
-            Row("🎨", "Look & feel", (if (Prefs.get(this, "theme", "dark") == "light") "White" else "Black") + " · Jarvis Robot", R.id.subLook),
-            Row("📱", "Phone control", "Quick actions and permissions · " + (if (ov) "✅" else "❌"), R.id.subPhone)
+            Row("🎨", "Look & feel", tr(if (Prefs.get(this, "theme", "dark") == "light") "White" else "Black") + " · Jarvis Robot", R.id.subLook),
+            Row("🛡", "Permissions", permSummary(), R.id.subPerm),
+            Row("🤖", "Auto control", tr("Quick actions and control"), R.id.subPhone)
         ))
         group(list, "ABOUT", "App information", listOf(
-            Row("ℹ", "About Hello Jarvis", "v1.7 · Made by Ali Usman King", R.id.subAbout)
+            Row("ℹ", "About Hello Jarvis", "v1.8 · Ali Usman King", R.id.subAbout)
         ))
-        findViewById<TextView>(R.id.txtAbout).text =
-            "Hello Jarvis  v1.7\n\nبنانے والے: ${Prefs.name(this)} (King Brand)\n\nیہ ایپ آپ کے فون پر بیک گراؤنڈ میں چل کر آپ کی آواز سنتی ہے اور YouTube، WhatsApp وغیرہ خود کھولتی ہے۔\n\nGemini key صرف آپ کے فون میں رہتی ہے۔"
+        findViewById<TextView>(R.id.txtAbout).text = T.about(this)
+        findViewById<TextView>(R.id.txtCmds).text = T.cmds(this)
     }
 
     private fun group(parent: LinearLayout, title: String, caption: String, rows: List<Row>) {
-        val h = TextView(this); h.text = "✦  $title"; h.textSize = 14f; h.letterSpacing = 0.12f
+        val h = TextView(this); h.text = "✦  " + tr(title); h.textSize = 14f; h.letterSpacing = 0.12f
         h.setTextColor(Ui.color(this, R.attr.cAccent)); h.typeface = android.graphics.Typeface.DEFAULT_BOLD
         val hl = LinearLayout.LayoutParams(-1, -2); hl.topMargin = (22 * d).toInt()
         parent.addView(h, hl)
-        val c = TextView(this); c.text = caption; c.textSize = 12f; c.setTextColor(Ui.color(this, R.attr.cSub))
+        val c = TextView(this); c.text = tr(caption); c.textSize = 12f; c.setTextColor(Ui.color(this, R.attr.cSub))
         parent.addView(c, LinearLayout.LayoutParams(-1, -2))
         val card = LinearLayout(this); card.orientation = LinearLayout.VERTICAL
         card.background = resources.getDrawable(R.drawable.bg_card, theme)
@@ -505,7 +550,7 @@ class MainActivity : Activity() {
             ic.background = resources.getDrawable(R.drawable.bg_round_btn, theme)
             line.addView(ic, LinearLayout.LayoutParams((44 * d).toInt(), (44 * d).toInt()))
             val mid = LinearLayout(this); mid.orientation = LinearLayout.VERTICAL
-            val t1 = TextView(this); t1.text = r.title; t1.textSize = 16f; t1.setTextColor(Ui.color(this, R.attr.cText))
+            val t1 = TextView(this); t1.text = tr(r.title); t1.textSize = 16f; t1.setTextColor(Ui.color(this, R.attr.cText))
             val t2 = TextView(this); t2.text = r.sub; t2.textSize = 12f; t2.setTextColor(Ui.color(this, R.attr.cSub))
             mid.addView(t1); mid.addView(t2)
             val ml = LinearLayout.LayoutParams(0, -2, 1f); ml.leftMargin = (12 * d).toInt()
@@ -524,7 +569,7 @@ class MainActivity : Activity() {
 
     private fun addSave(parent: LinearLayout) {
         val b = TextView(this)
-        b.text = "✔  Save"; b.textSize = 15f; b.gravity = Gravity.CENTER; b.setTextColor(0xFFFFFFFF.toInt())
+        b.text = tr("✔  Save"); b.textSize = 15f; b.gravity = Gravity.CENTER; b.setTextColor(0xFFFFFFFF.toInt())
         b.background = resources.getDrawable(R.drawable.bg_btn, theme)
         val lp = LinearLayout.LayoutParams(-1, (50 * d).toInt()); lp.topMargin = (16 * d).toInt()
         b.setOnClickListener { saveSettings() }
@@ -537,7 +582,10 @@ class MainActivity : Activity() {
         findViewById<EditText>(R.id.setMem).setText(Prefs.get(this, "memories"))
         findViewById<EditText>(R.id.setLinks).setText(Prefs.get(this, "links", Prefs.DEFAULT_LINKS))
         findViewById<EditText>(R.id.setProfile).setText(Prefs.get(this, "profile"))
-        findViewById<RadioButton>(if (Prefs.lang(this) == "hi") R.id.langHi else R.id.langUr).isChecked = true
+        findViewById<RadioButton>(when (Prefs.lang(this)) { "hi" -> R.id.langHi; "en" -> R.id.langEn; else -> R.id.langUr }).isChecked = true
+        findViewById<EditText>(R.id.setInstr).setText(Prefs.get(this, "instr"))
+        findViewById<EditText>(R.id.setPin).setText(Prefs.get(this, "pin"))
+        findViewById<Switch>(R.id.setBubble).isChecked = Prefs.get(this, "bubble", "1") == "1"
         findViewById<RadioButton>(if (Prefs.get(this, "theme", "dark") == "light") R.id.thLight else R.id.thDark).isChecked = true
         findViewById<RadioButton>(when (Prefs.get(this, "pitch", "robot")) { "boy" -> R.id.pBoy; "normal" -> R.id.pNormal; "girl" -> R.id.pGirl; else -> R.id.pRobot }).isChecked = true
         findViewById<SeekBar>(R.id.setVol).progress = (Prefs.get(this, "volume", "90").toIntOrNull() ?: 90)
@@ -549,12 +597,18 @@ class MainActivity : Activity() {
 
     private fun saveSettings() {
         val oldTheme = Prefs.get(this, "theme", "dark")
+        val oldLang = Prefs.lang(this)
         Prefs.put(this, "key", findViewById<EditText>(R.id.setKey).text.toString().trim())
         Prefs.put(this, "contacts", findViewById<EditText>(R.id.setContacts).text.toString())
         Prefs.put(this, "memories", findViewById<EditText>(R.id.setMem).text.toString())
         Prefs.put(this, "links", findViewById<EditText>(R.id.setLinks).text.toString())
         Prefs.put(this, "profile", findViewById<EditText>(R.id.setProfile).text.toString())
-        Prefs.put(this, "lang", if (findViewById<RadioButton>(R.id.langHi).isChecked) "hi" else "ur")
+        val newLang = selectedLang()
+        Prefs.put(this, "lang", newLang)
+        Prefs.put(this, "instr", findViewById<EditText>(R.id.setInstr).text.toString())
+        Prefs.put(this, "pin", findViewById<EditText>(R.id.setPin).text.toString().filter { it.isDigit() })
+        Prefs.put(this, "bubble", if (findViewById<Switch>(R.id.setBubble).isChecked) "1" else "0")
+        JarvisService.bubbleRefresh()
         val newTheme = if (findViewById<RadioButton>(R.id.thLight).isChecked) "light" else "dark"
         Prefs.put(this, "theme", newTheme)
         Prefs.put(this, "volume", findViewById<SeekBar>(R.id.setVol).progress.toString())
@@ -564,15 +618,61 @@ class MainActivity : Activity() {
         Prefs.put(this, "pitch", selectedPitch())
         Prefs.put(this, "speed", selectedSpeed())
         applyHomeStyle(); showAvatar()
-        Toast.makeText(this, "Save ہو گیا ✔ (آواز بدلی ہو تو جارویس بند کر کے دوبارہ چلائیں)", Toast.LENGTH_LONG).show()
-        if (newTheme != oldTheme) recreate()
+        Toast.makeText(this, T.t(this, "Saved ✔ (restart Jarvis if you changed the voice)"), Toast.LENGTH_LONG).show()
+        if (newTheme != oldTheme || newLang != oldLang) recreate()
     }
 
-    private fun updatePerm() {
-        val ov = Settings.canDrawOverlays(this)
-        val bat = (getSystemService(POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(packageName)
-        val acc = try { Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)?.contains(packageName) == true } catch (e: Exception) { false }
-        findViewById<TextView>(R.id.txtPerm).text =
-            "Display over apps: ${if (ov) "✅" else "❌"}\nBattery: ${if (bat) "✅" else "❌"}\nAccessibility: ${if (acc) "✅" else "❌"}"
+    // ---------- all permissions in one place ----------
+    private class Perm(val name: String, val ok: Boolean, val go: () -> Unit)
+
+    private fun accOn() = try { Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)?.contains(packageName) == true } catch (e: Exception) { false }
+
+    private fun perms(): List<Perm> {
+        val l = mutableListOf<Perm>()
+        l.add(Perm("Microphone", checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 8)
+        })
+        l.add(Perm("Notifications", Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
+            if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 8)
+        })
+        l.add(Perm("Display over other apps", Settings.canDrawOverlays(this)) {
+            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+        })
+        l.add(Perm("Battery: don't optimize", (getSystemService(POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(packageName)) {
+            try { startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))) }
+            catch (e: Exception) { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+        })
+        l.add(Perm("Accessibility (phone control)", accOn()) { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) })
+        return l
+    }
+
+    private fun permSummary(): String {
+        val p = perms()
+        val miss = p.count { !it.ok }
+        return if (miss == 0) tr("All permissions are allowed ✅") else "${p.size - miss}/${p.size} ✅"
+    }
+
+    private fun buildPerms() {
+        val list = findViewById<LinearLayout>(R.id.permList)
+        list.removeAllViews()
+        for (p in perms()) {
+            val row = LinearLayout(this); row.orientation = LinearLayout.VERTICAL
+            row.background = resources.getDrawable(R.drawable.bg_card, theme)
+            row.setPadding((16 * d).toInt(), (12 * d).toInt(), (16 * d).toInt(), (12 * d).toInt())
+            val a = TextView(this); a.text = (if (p.ok) "✅  " else "❌  ") + tr(p.name); a.textSize = 16f
+            a.setTextColor(Ui.color(this, R.attr.cText))
+            val b = TextView(this); b.text = tr(if (p.ok) "Allowed ✅" else "Not allowed ❌ — tap to allow"); b.textSize = 12f
+            b.setTextColor(Ui.color(this, R.attr.cSub))
+            row.addView(a); row.addView(b)
+            val lp = LinearLayout.LayoutParams(-1, -2); lp.topMargin = (10 * d).toInt()
+            row.setOnClickListener { try { p.go() } catch (e: Exception) { } }
+            list.addView(row, lp)
+        }
+    }
+
+    private fun grantNext() {
+        val p = perms().firstOrNull { !it.ok }
+        if (p == null) { Toast.makeText(this, tr("All permissions are allowed ✅"), Toast.LENGTH_SHORT).show(); return }
+        try { p.go() } catch (e: Exception) { }
     }
 }

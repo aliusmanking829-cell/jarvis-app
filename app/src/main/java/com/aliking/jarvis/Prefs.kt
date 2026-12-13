@@ -11,7 +11,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 object Prefs {
-    const val DEFAULT_LINKS = "Claude=https://claude.ai\nChatGPT=https://chatgpt.com\nGemini=https://gemini.google.com\nDeepSeek=https://chat.deepseek.com"
+    const val DEFAULT_LINKS = "King Pro Six=https://ais-dev-5idss52nwyjeoarqxohbda-948829133809.asia-southeast1.run.app"
 
     private fun p(c: Context) = c.getSharedPreferences("jarvis", Context.MODE_PRIVATE)
     private const val ALIAS = "jarvis_secret"
@@ -42,15 +42,15 @@ object Prefs {
     // the Gemini key is stored encrypted (Android Keystore) so other apps cannot read it
     fun get(c: Context, k: String, d: String = ""): String {
         val v = p(c).getString(k, d) ?: d
-        return if (k == "key") dec(v) else v
+        return if (k == "key" || k == "pin") dec(v) else v
     }
-    fun put(c: Context, k: String, v: String) { p(c).edit().putString(k, if (k == "key" && v.isNotEmpty()) enc(v) else v).apply() }
+    fun put(c: Context, k: String, v: String) { p(c).edit().putString(k, if ((k == "key" || k == "pin") && v.isNotEmpty()) enc(v) else v).apply() }
 
-    const val OWNER_NAME = "علی عثمان کنگ"   // fixed, cannot be changed
+    const val OWNER_NAME = "Ali Usman King"   // fixed, cannot be changed
     const val LEFT_NAME = "Ali King"        // fixed
     const val RIGHT_NAME = "Brand 67"       // fixed
     fun name(c: Context) = OWNER_NAME
-    fun lang(c: Context) = get(c, "lang", "ur")
+    fun lang(c: Context): String { val l = get(c, "lang", "ur"); return if (l == "hi" || l == "en") l else "ur" }
 
     fun addHistory(c: Context, line: String) {
         val l = get(c, "history").split("\n").filter { it.isNotBlank() }.toMutableList()

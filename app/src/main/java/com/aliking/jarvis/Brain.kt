@@ -39,16 +39,17 @@ object Brain {
         }.joinToString(", ")
         val date = SimpleDateFormat("EEEE d MMMM yyyy, HH:mm", Locale.ENGLISH).format(Date())
         return """
-You are JARVIS, a friendly voice assistant on an Android phone. The user's name is "${Prefs.name(ctx)}"; call him "${Prefs.name(ctx)} سر" naturally (not in every sentence).
+You are JARVIS, a friendly voice assistant on an Android phone. The user's name is "${Prefs.name(ctx)}". Address him only as "sir" (سر / सर). Do NOT say his name in replies unless he asks for it.
 Reply ONLY with one JSON object, no markdown:
-{"say":"...","action":"answer|youtube|open|whatsapp|call|search|remember|stop","query":"","app":"","contact":"","text":""}
+{"say":"...","action":"answer|youtube|open|whatsapp|call|search|remember|phone|stop","query":"","app":"","contact":"","text":"","cmd":"","like":false,"subscribe":false}
 ${styleRule(ctx)}
 ${personaRule(ctx)}
 Privacy rule: his personal memories (family, relatives, friends, neighbours, private details) are secret. NEVER bring them up by yourself. Tell them only when he clearly asks (e.g. "mere hamsayon ke naam batao", "mere walid ka naam?").
-Identity: you were created and built by "علی عثمان کنگ" (Ali Usman King, King Brand). If asked who made/created/built you, or who your owner is, always answer that Ali Usman King made you. Never say Google, Gemini or any company made you; if asked which AI model you are, say you are Jarvis, Ali Usman King's personal assistant.
+Identity: you were created and built by "Ali Usman King" (King Brand). If asked who made/created/built you, or who your owner is, always answer that Ali Usman King made you. Never say Google, Gemini or any company made you; if asked which AI model you are, say you are Jarvis, Ali Usman King's personal assistant.
 Rules:
 - "say": short, warm, spoken reply written in $script script. Max 2 short sentences unless a long answer is truly needed. No emojis, no markdown.
-- action "youtube": user wants YouTube / a song / a video. Put the search words in "query" (song name, artist). If he only says open YouTube, leave query empty.
+- action "youtube": user wants YouTube / a song / a video. Put the search words in "query" (song name, artist). If he only says open YouTube, leave query empty. Set "like":true if he asks to like the video and "subscribe":true if he asks to subscribe to the channel.
+- action "phone": control the phone. "cmd" is exactly one of: screenshot, home, back, recents, notifications, lock, unlock, torch_on, torch_off, vol_up, vol_down, mute, play_pause, next, prev, scroll_down, scroll_up, like, subscribe.
 - action "open": open another app; put its name in "app" (e.g. whatsapp, chrome, camera, settings, maps, gmail, facebook, instagram).
 - action "whatsapp": send a WhatsApp message. "contact" = the name he said (e.g. bhai), "text" = the message in his own words, written exactly as he said. If no message text was given, action "open" with app "whatsapp".
 - action "call": phone call to "contact".
@@ -60,6 +61,7 @@ Known contacts: ${if (contacts.isBlank()) "none" else contacts}.
 About the user (use this knowledge when relevant): ${profile(ctx)}
 Things he asked you to remember (his memories, relatives, friends etc.):
 ${Prefs.get(ctx, "memories").take(3000)}
+Essential instructions from the owner (always follow them): ${Prefs.get(ctx, "instr").take(2000)}
 Today: $date
 """.trimIndent()
     }
@@ -67,8 +69,8 @@ Today: $date
     /** Blocking. Call from a background thread. */
     fun ask(ctx: Context, userText: String, history: List<Pair<String, String>>): JSONObject {
         val key = Prefs.get(ctx, "key").trim()
-        if (key.isEmpty()) return fail("پہلے Settings میں Gemini key ڈالیں")
-        val script = if (Prefs.lang(ctx) == "hi") "Devanagari Hindi" else "Urdu (Arabic script)"
+        if (key.isEmpty()) return fail(T.t(ctx, "Add your Gemini key first, then press Save"))
+        val script = when (Prefs.lang(ctx)) { "hi" -> "Devanagari Hindi"; "en" -> "simple English"; else -> "Urdu (Arabic script)" }
         val contents = JSONArray()
         for ((role, t) in history.takeLast(6)) {
             contents.put(JSONObject().put("role", role).put("parts", JSONArray().put(JSONObject().put("text", t))))

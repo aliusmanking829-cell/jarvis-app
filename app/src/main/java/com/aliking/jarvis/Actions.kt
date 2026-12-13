@@ -23,7 +23,8 @@ object Actions {
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 
     /** Plays the first YouTube result for the query (or just opens YouTube). */
-    fun youtube(ctx: Context, query: String) {
+    fun youtube(ctx: Context, query: String, like: Boolean = false, sub: Boolean = false) {
+        if (like || sub) JarvisAccessibility.armYoutube(like, sub)
         if (query.isBlank()) {
             openApp(ctx, "youtube"); return
         }

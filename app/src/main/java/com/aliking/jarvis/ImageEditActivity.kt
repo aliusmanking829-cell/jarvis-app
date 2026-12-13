@@ -45,7 +45,7 @@ class ImageEditActivity : Activity() {
         val lp = LinearLayout.LayoutParams(-1, 0, 1f); lp.topMargin = pad; lp.bottomMargin = pad
         root.addView(iv, lp)
 
-        val hint = TextView(this); hint.text = "پہلے تصویر چنیں، پھر نیچے سے تبدیلی کریں"
+        val hint = TextView(this); hint.text = T.t(this, "Choose a picture first, then edit it below")
         hint.setTextColor(Ui.color(this, R.attr.cSub)); hint.gravity = Gravity.CENTER; hint.textSize = 13f
         root.addView(hint)
 
@@ -57,7 +57,7 @@ class ImageEditActivity : Activity() {
             t.setTextColor(Ui.color(this, R.attr.cText)); t.background = resources.getDrawable(R.drawable.bg_chip, theme)
             t.setPadding((16 * d).toInt(), 0, (16 * d).toInt(), 0)
             val l = LinearLayout.LayoutParams(-2, (44 * d).toInt()); l.rightMargin = (8 * d).toInt(); l.topMargin = (8 * d).toInt()
-            t.setOnClickListener { if (cur == null) toast("پہلے تصویر چنیں") else f() }
+            t.setOnClickListener { if (cur == null) toast(T.t(this, "Choose a picture first")) else f() }
             row.addView(t, l)
         }
         fx("⚫ B&W") { matrix(ColorMatrix().apply { setSaturation(0f) }) }
@@ -80,7 +80,7 @@ class ImageEditActivity : Activity() {
             t.setOnClickListener { f() }
             bottom.addView(t, l)
         }
-        big("📂  تصویر چنیں") { pick() }
+        big(T.t(this, "📂  Choose picture")) { pick() }
         big("💾  Save") { save() }
         root.addView(bottom)
         setContentView(root)
@@ -89,7 +89,7 @@ class ImageEditActivity : Activity() {
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
 
     private fun pick() {
-        startActivityForResult(Intent.createChooser(Intent(Intent.ACTION_GET_CONTENT).setType("image/*"), "تصویر"), 21)
+        startActivityForResult(Intent.createChooser(Intent(Intent.ACTION_GET_CONTENT).setType("image/*"), T.t(this, "Picture")), 21)
     }
 
     override fun onActivityResult(req: Int, res: Int, data: Intent?) {
@@ -103,8 +103,8 @@ class ImageEditActivity : Activity() {
                 while (o.outWidth / s > 1800 || o.outHeight / s > 1800) s *= 2
                 val o2 = BitmapFactory.Options(); o2.inSampleSize = s
                 val bm = contentResolver.openInputStream(u)?.use { BitmapFactory.decodeStream(it, null, o2) }
-                if (bm != null) { orig = bm; cur = bm; iv.setImageBitmap(bm) } else toast("تصویر نہیں کھلی")
-            } catch (e: Exception) { toast("تصویر نہیں کھلی") }
+                if (bm != null) { orig = bm; cur = bm; iv.setImageBitmap(bm) } else toast(T.t(this, "Could not open the picture"))
+            } catch (e: Exception) { toast(T.t(this, "Could not open the picture")) }
         }
     }
 
@@ -123,7 +123,7 @@ class ImageEditActivity : Activity() {
     }
 
     private fun addText() {
-        val e = EditText(this); e.hint = "تصویر پر کیا لکھیں؟"
+        val e = EditText(this); e.hint = T.t(this, "What to write on the picture?")
         AlertDialog.Builder(this).setTitle("Text").setView(e).setPositiveButton("OK") { _, _ ->
             val t = e.text.toString()
             val src = cur ?: return@setPositiveButton
@@ -140,7 +140,7 @@ class ImageEditActivity : Activity() {
     }
 
     private fun save() {
-        val bm = cur ?: run { toast("پہلے تصویر چنیں"); return }
+        val bm = cur ?: run { toast(T.t(this, "Choose a picture first")); return }
         val name = "Jarvis_${System.currentTimeMillis()}.jpg"
         try {
             if (Build.VERSION.SDK_INT >= 29) {
@@ -150,12 +150,12 @@ class ImageEditActivity : Activity() {
                 v.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Jarvis")
                 val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v)!!
                 contentResolver.openOutputStream(uri)!!.use { bm.compress(Bitmap.CompressFormat.JPEG, 92, it) }
-                toast("Gallery میں Save ہو گئی ✔ (Pictures/Jarvis)")
+                toast(T.t(this, "Saved to Gallery ✔ (Pictures/Jarvis)"))
             } else {
                 val f = File(getExternalFilesDir(null), name)
                 f.outputStream().use { bm.compress(Bitmap.CompressFormat.JPEG, 92, it) }
                 toast("Save: ${f.absolutePath}")
             }
-        } catch (e: Exception) { toast("Save نہیں ہو سکی") }
+        } catch (e: Exception) { toast(T.t(this, "Could not save")) }
     }
 }

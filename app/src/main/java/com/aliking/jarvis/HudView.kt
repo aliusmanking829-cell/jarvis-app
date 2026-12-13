@@ -8,6 +8,7 @@ import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Region
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
@@ -29,6 +30,8 @@ class HudView(c: Context, a: AttributeSet?) : View(c, a) {
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.DEFAULT_BOLD; color = 0xFFFFFFFF.toInt() }
     private val scan = Paint()
     private val clip = Path()
+    private val sil = Path()
+    private val ringP = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
     private val t0 = SystemClock.uptimeMillis()
 
     var speaking = false
@@ -37,6 +40,7 @@ class HudView(c: Context, a: AttributeSet?) : View(c, a) {
     var ramPct = 0
     var online = true
     var battPct = 0
+    var netText = "…"
 
     private val anim = ValueAnimator.ofFloat(0f, 1f).apply {
         duration = 1000; repeatCount = ValueAnimator.INFINITE
@@ -54,6 +58,13 @@ class HudView(c: Context, a: AttributeSet?) : View(c, a) {
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
         val bh = h * 0.13f
+        val k = w / 1024f
+        val pts = floatArrayOf(385f,70f, 440f,40f, 470f,80f, 515f,12f, 560f,80f, 600f,40f, 633f,62f, 610f,140f, 660f,230f, 690f,330f, 760f,400f, 830f,460f, 880f,560f, 900f,752f, 120f,752f, 130f,640f, 190f,520f, 250f,450f, 330f,380f, 340f,300f, 380f,200f, 410f,140f)
+        sil.reset()
+        sil.moveTo(pts[0] * k, pts[1] * k)
+        var i = 2
+        while (i < pts.size) { sil.lineTo(pts[i] * k, pts[i + 1] * k); i += 2 }
+        sil.close()
         scan.shader = LinearGradient(0f, -bh, 0f, bh, intArrayOf(0x0000B4FF, 0x4035D0FF, 0x0000B4FF), null, Shader.TileMode.CLAMP)
     }
 
@@ -69,6 +80,9 @@ class HudView(c: Context, a: AttributeSet?) : View(c, a) {
         canvas.save(); canvas.translate(0f, y)
         canvas.drawRect(0f, -h * 0.13f, w, h * 0.13f, scan)
         canvas.restore()
+
+        // rotating rings behind the robot
+        rings(canvas, s, t, w)
 
         // spinning globe
         val gx = 517f * s; val gy = 592f * s; val gr = 104f * s
@@ -111,12 +125,34 @@ class HudView(c: Context, a: AttributeSet?) : View(c, a) {
         chip(canvas, s, 26f, 190f)
         label(canvas, s, "RAM", 106f, 370f, 28f, 0xFF9BE8FF.toInt()); label(canvas, s, "$ramPct%", 106f, 425f, 44f, 0xFFFFFFFF.toInt())
         bar(canvas, s, 22f, 436f, 200f, ramPct)
-        label(canvas, s, "Internet", 850f, 215f, 28f, 0xFFFFFFFF.toInt())
-        label(canvas, s, if (online) "Connected ✓" else "Offline", 850f, 258f, 30f, if (online) 0xFF2CF05A.toInt() else 0xFFFF5A5A.toInt())
+        label(canvas, s, "Internet", 850f, 205f, 26f, 0xFFFFFFFF.toInt())
+        label(canvas, s, if (online) "Connected ✓" else "Offline", 850f, 240f, 28f, if (online) 0xFF2CF05A.toInt() else 0xFFFF5A5A.toInt())
+        label(canvas, s, if (online) netText else "—", 850f, 278f, 28f, 0xFFFFD84A.toInt())
         stroke.color = 0xFF35D0FF.toInt(); stroke.strokeWidth = 3f * s
         canvas.drawCircle(808f * s, 222f * s, 22f * s, stroke); canvas.drawOval(RectF(796f * s, 200f * s, 820f * s, 244f * s), stroke)
         label(canvas, s, "Battery", 880f, 362f, 28f, 0xFF9BE8FF.toInt()); label(canvas, s, "$battPct%", 880f, 416f, 44f, 0xFFFFFFFF.toInt())
         bar(canvas, s, 814f, 428f, 1000f, battPct)
+    }
+
+    private fun rings(c: Canvas, s: Float, t: Float, w: Float) {
+        val cx = 515f * s; val cy = 322f * s
+        val specs = arrayOf(floatArrayOf(300f, 14f, 34f), floatArrayOf(262f, -22f, 24f), floatArrayOf(222f, 32f, 44f))
+        c.save()
+        c.clipRect(0f, 0f, w, 440f * s)
+        c.clipOutPath(sil)
+        for (sp in specs) {
+            val r = sp[0] * s
+            val rect = RectF(cx - r, cy - r, cx + r, cy + r)
+            val base = t * sp[1]
+            for (k in 0 until 4) {
+                val a = base + k * 90f
+                ringP.strokeWidth = 11f * s; ringP.color = 0x3035D0FF
+                c.drawArc(rect, a, sp[2], false, ringP)
+                ringP.strokeWidth = 4f * s; ringP.color = 0xFFB4F3FF.toInt()
+                c.drawArc(rect, a, sp[2], false, ringP)
+            }
+        }
+        c.restore()
     }
 
     private fun panel(c: Canvas, s: Float, l: Float, t: Float, r: Float, b: Float) {
