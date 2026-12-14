@@ -11,7 +11,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 object Prefs {
-    const val DEFAULT_LINKS = "King Pro Six=https://ais-dev-5idss52nwyjeoarqxohbda-948829133809.asia-southeast1.run.app"
+    const val DEFAULT_LINKS = "Ultronic Pro=https://ais-dev-5idss52nwyjeoarqxohbda-948829133809.asia-southeast1.run.app"
 
     private fun p(c: Context) = c.getSharedPreferences("jarvis", Context.MODE_PRIVATE)
     private const val ALIAS = "jarvis_secret"

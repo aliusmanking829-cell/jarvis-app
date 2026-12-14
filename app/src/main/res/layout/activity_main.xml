@@ -107,7 +107,7 @@
                         <TextView android:id="@+id/card3"
                             android:layout_width="0dp" android:layout_height="64dp" android:layout_weight="1"
                             android:layout_margin="4dp" android:background="@drawable/bg_card"
-                            android:gravity="center" android:text="👑  King Pro Six"
+                            android:gravity="center" android:text="👑  Ultronic Pro"
                             android:textColor="?attr/cText" android:textSize="14sp" />
                     </LinearLayout>
 

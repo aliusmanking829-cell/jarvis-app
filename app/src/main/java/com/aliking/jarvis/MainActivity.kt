@@ -87,7 +87,7 @@ class MainActivity : Activity() {
         setContentView(R.layout.activity_main)
         T.apply(this, findViewById(android.R.id.content))
         // v1.8: links are replaced once by the King Pro Six link
-        if (Prefs.get(this, "mig18") != "1") { Prefs.put(this, "links", Prefs.DEFAULT_LINKS); Prefs.put(this, "mig18", "1") }
+        if (Prefs.get(this, "mig19") != "1") { Prefs.put(this, "links", Prefs.DEFAULT_LINKS); Prefs.put(this, "mig19", "1") }
         status = findViewById(R.id.txtStatus)
         waveL = findViewById(R.id.waveL)
         waveR = findViewById(R.id.waveR)
@@ -496,7 +496,7 @@ class MainActivity : Activity() {
     // ---------- settings (grouped list like LIA) ----------
     private fun openSub(id: Int, title: String) {
         for (s in subs) findViewById<View>(s).visibility = if (s == id) View.VISIBLE else View.GONE
-        findViewById<TextView>(R.id.txtSubTitle).text = t(title)
+        findViewById<TextView>(R.id.txtSubTitle).text = tr(title)
         pages.forEach { it.visibility = View.GONE }
         pageSub.visibility = View.VISIBLE
         inSub = true
