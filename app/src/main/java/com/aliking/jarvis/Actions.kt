@@ -51,8 +51,14 @@ object Actions {
         start(ctx, Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + enc(q))))
     }
 
-    fun call(ctx: Context, number: String) {
-        start(ctx, Intent(Intent.ACTION_DIAL, Uri.parse("tel:+$number")))
+    fun call(ctx: Context, number: String, speaker: Boolean = false) {
+        val uri = Uri.parse("tel:+$number")
+        val can = ctx.checkSelfPermission(android.Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED
+        start(ctx, Intent(if (can) Intent.ACTION_CALL else Intent.ACTION_DIAL, uri))
+        if (speaker) {
+            main.postDelayed({ PhoneControl.run(ctx, "speaker_on") }, 4500)
+            main.postDelayed({ PhoneControl.run(ctx, "speaker_on") }, 9000)
+        }
     }
 
     fun whatsapp(ctx: Context, number: String, text: String) {
@@ -71,6 +77,7 @@ object Actions {
         "chrome" to "com.android.chrome", "کروم" to "com.android.chrome",
         "gmail" to "com.google.android.gm", "maps" to "com.google.android.apps.maps",
         "facebook" to "com.facebook.katana", "instagram" to "com.instagram.android",
+        "chatgpt" to "com.openai.chatgpt", "claude" to "com.anthropic.claude", "gemini" to "com.google.android.apps.bard",
         "camera" to "", "settings" to ""
     )
 

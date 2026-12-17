@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.PixelFormat
+import android.animation.ObjectAnimator
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -40,6 +41,9 @@ class JarvisService : Service() {
         @Volatile var appVisible = false
         @Volatile var instance: JarvisService? = null
         fun bubbleRefresh() { ui.post { instance?.updateBubble() } }
+        fun sayExternal(t: String) { ui.post { instance?.sayText(t) } }
+        fun onWhatsApp(i: JarvisNotifications.Item) { ui.post { instance?.announce(i) } }
+        fun onIncomingCall(who: String) { ui.post { instance?.announceCall(who) } }
 
         fun emit(role: String, text: String) {
             if (role == "user") chat.append("\n🧑  ").append(text).append("\n")
@@ -90,15 +94,10 @@ class JarvisService : Service() {
         tts = TextToSpeech(this) { st ->
             if (st == TextToSpeech.SUCCESS) {
                 val t = tts!!
-                val want = when (Prefs.lang(this)) { "hi" -> Locale("hi", "IN"); "en" -> Locale("en", "IN"); else -> Locale("ur", "PK") }
-                var r = t.setLanguage(want)
-                if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
-                    r = t.setLanguage(Locale("hi", "IN"))
-                    if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) t.setLanguage(Locale.ENGLISH)
-                }
+                applyTtsLang()
                 applyVoice()
                 t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                    override fun onStart(id: String?) {}
+                    override fun onStart(id: String?) { main.post { emit("state", "speaking"); pulse(true) } }
                     override fun onDone(id: String?) { main.post { speaking = false; afterSpeak() } }
                     @Deprecated("x") override fun onError(id: String?) { main.post { speaking = false; afterSpeak() } }
                 })
@@ -110,6 +109,10 @@ class JarvisService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == "STOP") { stopSelf(); return START_NOT_STICKY }
         startFg()
+        if (wl == null) try {
+            wl = (getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "jarvis:svc")
+            wl?.acquire()
+        } catch (e: Exception) { }
         running = true
         updateBubble()
         stopped = false
@@ -126,11 +129,23 @@ class JarvisService : Service() {
         return START_STICKY
     }
 
+    private var wl: android.os.PowerManager.WakeLock? = null
     private var greeted = false
     private fun greetOnce() {
         if (greeted) return
         greeted = true
         speak(L("Yes sir, I am listening.", "جی سر، میں سن رہا ہوں۔", "जी सर, मैं सुन रहा हूँ।"))
+    }
+
+    private fun applyTtsLang() {
+        val t = tts ?: return
+        val want = when (Prefs.lang(this)) { "hi" -> Locale("hi", "IN"); "en" -> Locale("en", "IN"); else -> Locale("ur", "PK") }
+        var r = t.setLanguage(want)
+        if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
+            r = t.setLanguage(Locale("hi", "IN"))
+            if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) t.setLanguage(Locale.ENGLISH)
+        }
+        applyVoice()
     }
 
     private fun applyVoice() {
@@ -245,17 +260,21 @@ class JarvisService : Service() {
         if (!typed && System.currentTimeMillis() < wakeOnlyUntil && pending == null && !isWake(text)) {
             restartSoon(300); return
         }
-        emit("user", text)
-        Prefs.addHistory(this, text)
+        val quick = Quick.parse(text)
+        val secret = quick?.any { it.kind == "phone" && it.arg == "unlock" } == true
+        if (secret) emit("user", "🔓 ••••") else { emit("user", text); Prefs.addHistory(this, text) }
 
         val p = pending
         if (p != null) {
             pending = null
-            if (has(text, YES)) { execute(p); speak(done(p)); return }
-            if (has(text, NO)) { speak(L("Okay, cancelled.", "ٹھیک ہے، منسوخ کر دیا۔", "ठीक है, रद्द कर दिया।")); return }
+            val isCall = p.optString("action") == "incoming_call"
+            if (has(text, YES)) { execute(p); speak(if (isCall) ack() else done(p)); return }
+            if (has(text, NO)) {
+                if (isCall) PhoneControl.run(this, "end_call")
+                speak(L("Okay, cancelled.", "ٹھیک ہے، منسوخ کر دیا۔", "ठीक है, रद्द कर दिया।")); return
+            }
         }
         // common commands are done at once, without waiting for the internet
-        val quick = Quick.parse(text)
         if (quick != null) { recognizer?.cancel(); runQuick(quick); return }
         busy = true
         busySince = System.currentTimeMillis()
@@ -274,18 +293,58 @@ class JarvisService : Service() {
 
     private fun done(p: JSONObject) = L("Sending.", "بھیج رہا ہوں۔", "भेज रहा हूँ।")
 
+    fun sayText(t: String) {
+        val msg = if (t.isBlank()) L("Sorry sir, I could not see it clearly.", "معاف کیجیے سر، مجھے صاف نظر نہیں آیا۔", "माफ़ कीजिए सर, मुझे साफ़ नहीं दिखा।") else t
+        emit("jarvis", msg)
+        speak(msg + " " + L("Sir, anything else?", "سر، کچھ اور؟", "सर, कुछ और?"))
+    }
+
+    private fun runVision(arg: String) {
+        warnOverlay()
+        if (arg == "screen") {
+            if (JarvisAccessibility.inst == null) {
+                speak(L("Please turn on Accessibility for Jarvis in Settings, Permissions.", "پہلے Settings، Permissions میں Accessibility آن کریں۔", "पहले Settings, Permissions में Accessibility ऑन करें।")); return
+            }
+            emit("state", "thinking")
+            Vision.screen(this) { ans -> main.post { sayText(ans) } }
+        } else {
+            speak(L("Opening the camera. Show me the thing.", "کیمرہ کھول رہا ہوں، چیز دکھائیں۔", "कैमरा खोल रहा हूँ, चीज़ दिखाइए।"))
+            try { startActivity(Intent(this, LookActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { }
+        }
+    }
+
     private fun ack() = L("Okay sir. Anything else?", "ٹھیک ہے سر، کچھ اور؟", "ठीक है सर, कुछ और?")
 
     private fun runQuick(cmds: List<Quick.Cmd>) {
+        if (cmds.size == 1 && cmds[0].kind == "vision") { runVision(cmds[0].arg); return }
         warnOverlay()
         var ok = true
         var noAcc = false
         var media = false
+        var say: String? = null
+        var aiPrompt: String? = null
         for (c in cmds) {
             when (c.kind) {
+                "lang" -> { Prefs.put(this, "lang", c.arg); applyTtsLang(); say = L("Okay sir, I will speak English now. Anything else?", "ٹھیک ہے سر، اب میں اردو میں بات کروں گا۔ کچھ اور؟", "ठीक है सर, अब मैं हिंदी में बात करूँगा। कुछ और?") }
+                "notif" -> { readNotifs(); return }
+                "call" -> {
+                    val num = Prefs.findNumber(this, c.arg)
+                    if (num == null) { speak(L("I could not find ${c.arg} in contacts. Please allow Contacts in Permissions.", "${c.arg} رابطوں میں نہیں ملا۔ Permissions میں Contacts کی اجازت دیں۔", "${c.arg} कॉन्टैक्ट्स में नहीं मिला। Permissions में Contacts की इजाज़त दें।")); return }
+                    Actions.call(this, num, c.like)
+                    say = L("Calling ${c.arg}.", "${c.arg} کو کال کر رہا ہوں۔", "${c.arg} को कॉल कर रहा हूँ।")
+                }
+                "ai" -> {
+                    if (JarvisAccessibility.inst == null) { noAcc = true }
+                    else if (!Actions.openApp(this, c.app)) { ok = false }
+                    else {
+                        aiPrompt = c.arg
+                        say = L("Opening ${c.app} and sending your request, sir.", "${c.app} کھول کر آپ کی بات بھیج رہا ہوں سر۔", "${c.app} खोलकर आपकी बात भेज रहा हूँ सर।")
+                    }
+                }
                 "youtube" -> { Actions.youtube(this, c.arg, c.like, c.sub); if (c.arg.isNotBlank()) media = true }
                 "open" -> if (!Actions.openApp(this, c.app)) ok = false
                 "phone" -> {
+                    if (c.arg.startsWith("brightness") && !PhoneControl.canWriteSettings(this)) { needWrite(); return }
                     if (c.arg == "unlock" && Prefs.get(this, "pin").isBlank()) {
                         speak(L("Please save your phone PIN in Settings, Auto control.", "پہلے Settings، Auto control میں فون کا PIN محفوظ کریں۔", "पहले Settings, Auto control में फ़ोन का PIN सेव करें।")); return
                     }
@@ -297,8 +356,47 @@ class JarvisService : Service() {
         when {
             noAcc -> speak(L("Please turn on Accessibility for Jarvis in Settings, Permissions.", "پہلے Settings، Permissions میں Accessibility آن کریں۔", "पहले Settings, Permissions में Accessibility ऑन करें।"))
             !ok -> speak(L("Sorry sir, I could not do that.", "معاف کیجیے سر، یہ نہیں ہو سکا۔", "माफ़ कीजिए सर, यह नहीं हो सका।"))
-            else -> speak(ack())
+            else -> speak(say ?: ack())
         }
+        aiPrompt?.let { pr ->
+            main.postDelayed({ JarvisAccessibility.inst?.typeAndSend(pr) { } }, 3500)
+        }
+    }
+
+    private fun needWrite() {
+        speak(L("Please allow Modify system settings for Jarvis, then say it again.", "پہلے Jarvis کو Modify system settings کی اجازت دیں، پھر دوبارہ بولیں۔", "पहले Jarvis को Modify system settings की इजाज़त दें, फिर दोबारा बोलें।"))
+        try { startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, android.net.Uri.parse("package:$packageName")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { }
+    }
+
+    private fun readNotifs() {
+        if (!JarvisNotifications.connected) {
+            speak(L("Please allow Notification access for Jarvis in Settings, Permissions.", "پہلے Settings، Permissions میں Notification access کی اجازت دیں۔", "पहले Settings, Permissions में Notification access की इजाज़त दें।")); return
+        }
+        val l = JarvisNotifications.summary(12)
+        if (l.isEmpty()) { speak(L("No new WhatsApp messages, sir.", "سر، کوئی نیا واٹس ایپ میسج نہیں ہے۔", "सर, कोई नया व्हाट्सऐप मैसेज नहीं है।")); return }
+        val parts = l.groupBy { it.who }.entries.take(6).map { (who, ms) ->
+            val v = ms.count { it.voice }
+            val t = ms.lastOrNull { !it.voice }?.text?.take(90)
+            val voiceTxt = if (v > 0) L("$v voice message", "$v وائس میسج", "$v वॉइस मैसेज") else ""
+            val textTxt = if (t != null) L("message: $t", "میسج: $t", "मैसेज: $t") else ""
+            L("$who sent ", "$who نے بھیجا: ", "$who ने भेजा: ") + listOf(voiceTxt, textTxt).filter { it.isNotBlank() }.joinToString(L(" and ", " اور ", " और "))
+        }
+        JarvisNotifications.clear()
+        speak(parts.joinToString(". ") + ". " + L("Whom should I reply to?", "کس کو جواب دوں؟", "किसे जवाब दूँ?"))
+    }
+
+    fun announce(i: JarvisNotifications.Item) {
+        if (stopped || Prefs.get(this, "announce", "1") != "1") return
+        if (speaking || busy || System.currentTimeMillis() < wakeOnlyUntil) return
+        val line = if (i.voice) L("Sir, ${i.who} sent you a voice message.", "سر، ${i.who} نے آپ کو وائس میسج کیا ہے۔", "सर, ${i.who} ने आपको वॉइस मैसेज भेजा है।")
+        else L("Sir, ${i.who} sent a message: ${i.text.take(140)}", "سر، ${i.who} نے میسج کیا ہے: ${i.text.take(140)}", "सर, ${i.who} ने मैसेज किया है: ${i.text.take(140)}")
+        speak(line + " " + L("Shall I reply?", "جواب دوں؟", "जवाब दूँ?"))
+    }
+
+    fun announceCall(who: String) {
+        if (stopped || speaking) return
+        pending = JSONObject().put("action", "incoming_call")
+        speak(L("Sir, $who is calling. Shall I answer?", "سر، $who کی کال آ رہی ہے۔ اٹھاؤں؟", "सर, $who की कॉल आ रही है। उठाऊँ?"))
     }
 
     private fun warnOverlay() {
@@ -328,6 +426,9 @@ class JarvisService : Service() {
                 speak(ask)
             }
             "youtube", "open", "search", "call" -> {
+                if (action == "call" && Prefs.findNumber(this, r.optString("contact")) == null) {
+                    speak(L("I could not find that name in contacts. Please allow Contacts in Permissions.", "یہ نام رابطوں میں نہیں ملا۔ Permissions میں Contacts کی اجازت دیں۔", "यह नाम कॉन्टैक्ट्स में नहीं मिला। Permissions में Contacts की इजाज़त दें।")); return
+                }
                 execute(r)
                 if (action == "youtube" && r.optString("query").isNotBlank())
                     wakeOnlyUntil = System.currentTimeMillis() + MEDIA_QUIET_MS
@@ -336,6 +437,7 @@ class JarvisService : Service() {
             "phone" -> {
                 warnOverlay()
                 val cmd = r.optString("cmd")
+                if (cmd.startsWith("brightness") && !PhoneControl.canWriteSettings(this)) { needWrite(); return }
                 if (cmd == "unlock" && Prefs.get(this, "pin").isBlank()) {
                     speak(L("Please save your phone PIN in Settings, Auto control.", "پہلے Settings، Auto control میں فون کا PIN محفوظ کریں۔", "पहले Settings, Auto control में फ़ोन का PIN सेव करें।"))
                 } else if (PhoneControl.run(this, cmd)) speak(ack())
@@ -362,32 +464,81 @@ class JarvisService : Service() {
             "youtube" -> Actions.youtube(this, r.optString("query"), r.optBoolean("like"), r.optBoolean("subscribe"))
             "open" -> if (!Actions.openApp(this, r.optString("app"))) speak(L("I could not find that app.", "یہ ایپ نہیں ملی۔", "यह ऐप नहीं मिली।"))
             "search" -> Actions.search(this, r.optString("query"))
-            "call" -> Prefs.findNumber(this, r.optString("contact"))?.let { Actions.call(this, it) }
+            "call" -> Prefs.findNumber(this, r.optString("contact"))?.let { Actions.call(this, it, r.optBoolean("speaker")) }
             "whatsapp" -> Actions.whatsapp(this, r.optString("number"), r.optString("text"))
+            "incoming_call" -> PhoneControl.run(this, "answer_call")
         }
     }
 
     // ---------------- speaking ----------------
+    private fun aiVoiceOn() = Prefs.get(this, "aivoice", "0") == "1" && Prefs.get(this, "key").isNotBlank()
+    private fun vol() = (Prefs.get(this, "volume", "90").toIntOrNull() ?: 90).coerceIn(10, 100) / 100f
+
     private fun speak(text: String) {
         emit("jarvis", text)
-        if (!ttsReady) { afterSpeak(); return }
+        if (!ttsReady && !aiVoiceOn()) { afterSpeak(); return }
         speaking = true
-        emit("state", "speaking")
+        emit("state", "thinking")   // the mouth opens only when the sound really starts
         recognizer?.cancel()
         speakSince = System.currentTimeMillis()
-        pulse(true)
+        if (aiVoiceOn()) speakAi(text) else speakDevice(text)
+    }
+
+    private fun speakDevice(text: String) {
+        if (!ttsReady) { speaking = false; afterSpeak(); return }
         val bd = Bundle()
-        bd.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, (Prefs.get(this, "volume", "90").toIntOrNull() ?: 90).coerceIn(10, 100) / 100f)
+        bd.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, vol())
         tts?.speak(text, TextToSpeech.QUEUE_FLUSH, bd, "u" + System.nanoTime())
+    }
+
+    private fun speakAi(text: String) {
+        Thread {
+            val pcm = Voice.fetch(this, text.take(700))
+            if (stopped) { main.post { speaking = false }; return@Thread }
+            if (pcm == null) { main.post { speakDevice(text) }; return@Thread }
+            try {
+                Voice.play(this, pcm, vol()) { main.post { emit("state", "speaking"); pulse(true) } }
+            } catch (e: Exception) { }
+            main.post { speaking = false; afterSpeak() }
+        }.start()
     }
 
     // ---------------- floating round icon ----------------
     private var bubble: ImageView? = null
     private var wm: WindowManager? = null
+    private var glow: View? = null
+    private var glowAnim: ObjectAnimator? = null
 
     fun updateBubble() {
-        val want = !stopped && running && !appVisible && Prefs.get(this, "bubble", "1") == "1" && Settings.canDrawOverlays(this)
+        val can = !stopped && running && !appVisible && Settings.canDrawOverlays(this)
+        val want = can && Prefs.get(this, "bubble", "1") == "1"
         if (want && bubble == null) addBubble() else if (!want && bubble != null) removeBubble()
+        val wantGlow = can && Prefs.get(this, "glow", "1") == "1"
+        if (wantGlow && glow == null) addGlow() else if (!wantGlow && glow != null) removeGlow()
+    }
+
+    private fun addGlow() {
+        try {
+            val w = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+            val v = EdgeGlowView(this)
+            val lp = WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT)
+            w.addView(v, lp)
+            wm = w; glow = v
+            val a = ObjectAnimator.ofFloat(v, "alpha", 0.45f, 1f)
+            a.duration = 2200; a.repeatCount = ObjectAnimator.INFINITE; a.repeatMode = ObjectAnimator.REVERSE
+            a.start(); glowAnim = a
+        } catch (e: Exception) { glow = null }
+    }
+
+    private fun removeGlow() {
+        try { glowAnim?.cancel() } catch (e: Exception) { }
+        glowAnim = null
+        try { glow?.let { wm?.removeView(it) } } catch (e: Exception) { }
+        glow = null
     }
 
     private fun addBubble() {
@@ -439,6 +590,9 @@ class JarvisService : Service() {
 
     override fun onDestroy() {
         removeBubble()
+        removeGlow()
+        Voice.stop()
+        try { wl?.release() } catch (e: Exception) { }
         instance = null
         stopped = true
         main.removeCallbacks(dog)

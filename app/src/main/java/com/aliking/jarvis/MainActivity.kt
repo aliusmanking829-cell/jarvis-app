@@ -120,6 +120,10 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.card2).setOnClickListener { startActivity(Intent(this, ImageEditActivity::class.java)) }
         findViewById<View>(R.id.card3).setOnClickListener { showLinks() }
         findViewById<View>(R.id.btnPermNext).setOnClickListener { grantNext() }
+        findViewById<View>(R.id.btnLook).setOnClickListener {
+            if (JarvisService.running) startActivity(Intent(this, LookActivity::class.java))
+            else Toast.makeText(this, tr("Start Jarvis first (tap the mic)"), Toast.LENGTH_LONG).show()
+        }
 
         findViewById<View>(R.id.btnVoice).setOnClickListener { pickVoice() }
         findViewById<View>(R.id.btnTest).setOnClickListener { testVoice() }
@@ -317,6 +321,7 @@ class MainActivity : Activity() {
         val sub = Ui.color(this, R.attr.cSub); val acc = Ui.color(this, R.attr.cAccent)
         tvs.forEachIndexed { k, t -> t.setTextColor(if (k == i) acc else sub) }
         ics.forEachIndexed { k, v -> v.setColorFilter(if (k == i) acc else sub) }
+        if (i == 0) findViewById<View>(R.id.pageHome).post { (findViewById<View>(R.id.pageHome) as android.widget.ScrollView).scrollTo(0, 0) }
         if (i == 2) refreshHistory()
         if (i == 3) { buildList() }
     }
@@ -525,7 +530,7 @@ class MainActivity : Activity() {
             Row("🤖", "Auto control", tr("Quick actions and control"), R.id.subPhone)
         ))
         group(list, "ABOUT", "App information", listOf(
-            Row("ℹ", "About Hello Jarvis", "v1.8 · Ali Usman King", R.id.subAbout)
+            Row("ℹ", "About Hello Jarvis", "v2.0 · Ali Usman King", R.id.subAbout)
         ))
         findViewById<TextView>(R.id.txtAbout).text = T.about(this)
         findViewById<TextView>(R.id.txtCmds).text = T.cmds(this)
@@ -586,6 +591,9 @@ class MainActivity : Activity() {
         findViewById<EditText>(R.id.setInstr).setText(Prefs.get(this, "instr"))
         findViewById<EditText>(R.id.setPin).setText(Prefs.get(this, "pin"))
         findViewById<Switch>(R.id.setBubble).isChecked = Prefs.get(this, "bubble", "1") == "1"
+        findViewById<Switch>(R.id.setGlow).isChecked = Prefs.get(this, "glow", "1") == "1"
+        findViewById<Switch>(R.id.setAnnounce).isChecked = Prefs.get(this, "announce", "1") == "1"
+        findViewById<Switch>(R.id.setAiVoice).isChecked = Prefs.get(this, "aivoice", "0") == "1"
         findViewById<RadioButton>(if (Prefs.get(this, "theme", "dark") == "light") R.id.thLight else R.id.thDark).isChecked = true
         findViewById<RadioButton>(when (Prefs.get(this, "pitch", "robot")) { "boy" -> R.id.pBoy; "normal" -> R.id.pNormal; "girl" -> R.id.pGirl; else -> R.id.pRobot }).isChecked = true
         findViewById<SeekBar>(R.id.setVol).progress = (Prefs.get(this, "volume", "90").toIntOrNull() ?: 90)
@@ -608,6 +616,9 @@ class MainActivity : Activity() {
         Prefs.put(this, "instr", findViewById<EditText>(R.id.setInstr).text.toString())
         Prefs.put(this, "pin", findViewById<EditText>(R.id.setPin).text.toString().filter { it.isDigit() })
         Prefs.put(this, "bubble", if (findViewById<Switch>(R.id.setBubble).isChecked) "1" else "0")
+        Prefs.put(this, "glow", if (findViewById<Switch>(R.id.setGlow).isChecked) "1" else "0")
+        Prefs.put(this, "announce", if (findViewById<Switch>(R.id.setAnnounce).isChecked) "1" else "0")
+        Prefs.put(this, "aivoice", if (findViewById<Switch>(R.id.setAiVoice).isChecked) "1" else "0")
         JarvisService.bubbleRefresh()
         val newTheme = if (findViewById<RadioButton>(R.id.thLight).isChecked) "light" else "dark"
         Prefs.put(this, "theme", newTheme)
@@ -643,6 +654,18 @@ class MainActivity : Activity() {
             catch (e: Exception) { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
         })
         l.add(Perm("Accessibility (phone control)", accOn()) { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) })
+        l.add(Perm("Contacts and phone calls",
+            checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED &&
+            checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED &&
+            checkSelfPermission(Manifest.permission.ANSWER_PHONE_CALLS) == PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE, Manifest.permission.ANSWER_PHONE_CALLS), 8)
+        })
+        l.add(Perm("Modify system settings (brightness)", Settings.System.canWrite(this)) {
+            startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName")))
+        })
+        l.add(Perm("Notification access (read WhatsApp)", try { Settings.Secure.getString(contentResolver, "enabled_notification_listeners")?.contains(packageName) == true } catch (e: Exception) { false }) {
+            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        })
         return l
     }
 

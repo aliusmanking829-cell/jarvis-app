@@ -67,9 +67,9 @@ object Prefs {
             val i = line.indexOf('=')
             if (i < 0) continue
             val names = line.substring(0, i).split(",").map { it.trim().lowercase() }
-            val num = line.substring(i + 1).filter { it.isDigit() }
+            val num = Contacts.toIntl(line.substring(i + 1))
             if (num.length >= 7 && names.any { it.isNotEmpty() && (it == w || w.contains(it) || it.contains(w)) }) return num
         }
-        return null
+        return Contacts.find(c, who)
     }
 }

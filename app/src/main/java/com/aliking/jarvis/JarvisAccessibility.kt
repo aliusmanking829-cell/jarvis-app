@@ -9,6 +9,8 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.graphics.Bitmap
+import android.view.Display
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 
@@ -80,7 +82,87 @@ class JarvisAccessibility : AccessibilityService() {
         else swipe(x, m.heightPixels * 0.28f, x, m.heightPixels * 0.72f, 300)
     }
 
+    // ---------- see the screen ----------
+    fun screenshot(cb: (Bitmap?) -> Unit) {
+        if (Build.VERSION.SDK_INT < 30) { cb(null); return }
+        try {
+            takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : AccessibilityService.TakeScreenshotCallback {
+                override fun onSuccess(r: AccessibilityService.ScreenshotResult) {
+                    var b: Bitmap? = null
+                    try {
+                        val hb = r.hardwareBuffer
+                        b = Bitmap.wrapHardwareBuffer(hb, r.colorSpace)?.copy(Bitmap.Config.ARGB_8888, false)
+                        hb.close()
+                    } catch (e: Exception) { }
+                    cb(b)
+                }
+                override fun onFailure(code: Int) { cb(null) }
+            })
+        } catch (e: Exception) { cb(null) }
+    }
+
+    fun screenText(): String {
+        val sb = StringBuilder()
+        val root = try { rootInActiveWindow } catch (e: Exception) { null } ?: return ""
+        fun go(n: AccessibilityNodeInfo?, d: Int) {
+            if (n == null || d > 40 || sb.length > 6000) return
+            val t = n.text?.toString()
+            if (!t.isNullOrBlank()) sb.append(t).append('\n')
+            else {
+                val cd = n.contentDescription?.toString()
+                if (!cd.isNullOrBlank()) sb.append(cd).append('\n')
+            }
+            for (i in 0 until n.childCount) go(n.getChild(i), d + 1)
+        }
+        go(root, 0)
+        return sb.toString()
+    }
+
     // ---------- WhatsApp send ----------
+    private fun allRoots(): List<AccessibilityNodeInfo> {
+        val l = mutableListOf<AccessibilityNodeInfo>()
+        try { windows?.forEach { w -> w.root?.let { l.add(it) } } } catch (e: Exception) { }
+        rootInActiveWindow?.let { l.add(it) }
+        return l
+    }
+
+    /** Clicks the first button whose text or description contains one of the words. */
+    fun clickLabel(labels: List<String>, skipIfChecked: Boolean = false): Boolean {
+        val ls = labels.map { it.lowercase() }
+        for (r in allRoots()) {
+            val n = walk(r, 0) {
+                val s = ((it.text?.toString() ?: "") + " " + (it.contentDescription?.toString() ?: "")).lowercase()
+                s.isNotBlank() && ls.any { l -> s.contains(l) }
+            }
+            if (n != null) {
+                if (skipIfChecked && (n.isChecked || n.isSelected)) return true
+                if (clickNode(n)) return true
+            }
+        }
+        return false
+    }
+
+    /** Types the text into the chat box of the open AI app and presses send. */
+    fun typeAndSend(text: String, tries: Int = 0, done: (Boolean) -> Unit) {
+        var edit: AccessibilityNodeInfo? = null
+        for (r in allRoots()) {
+            edit = walk(r, 0) { it.isEditable }
+            if (edit != null) break
+        }
+        if (edit == null) {
+            if (tries < 10) h.postDelayed({ typeAndSend(text, tries + 1, done) }, 1500) else done(false)
+            return
+        }
+        try { edit.performAction(AccessibilityNodeInfo.ACTION_FOCUS) } catch (e: Exception) { }
+        val b = android.os.Bundle()
+        b.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
+        edit.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, b)
+        h.postDelayed({
+            val ok = clickLabel(listOf("send message", "send prompt", "send", "submit", "بھیج", "भेज"))
+            done(ok)
+        }, 900)
+    }
+
     private fun tryClick() {
         if (System.currentTimeMillis() > armedUntil) return
         val root = rootInActiveWindow ?: return

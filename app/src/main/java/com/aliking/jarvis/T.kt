@@ -24,8 +24,8 @@ object T {
         if (v is ViewGroup) for (i in 0 until v.childCount) apply(c, v.getChildAt(i))
     }
 
-    private const val CMDS_EN = "• Open YouTube, play a song, like, subscribe\n• Take a screenshot\n• Unlock phone / lock phone\n• Torch on / off\n• Volume up / down\n• Open WhatsApp, message brother\n• Ask any question"
-    private const val ABOUT_EN = "Hello Jarvis  v1.8\n\nMade by: Ali Usman King (King Brand)\n\nThis app runs in the background, listens to your voice and does phone tasks for you.\n\nYour Gemini key and PIN stay encrypted on your phone only."
+    private const val CMDS_EN = "• Open YouTube, play a song, like, subscribe\n• Take a screenshot\n• Unlock phone / lock phone\n• Torch on / off\n• Volume up / down\n• Open WhatsApp, message brother\n• Read the screen / look with the camera\n• Call someone, answer call, speaker on\n• Brightness up / down\n• Which WhatsApp messages came\n• Ask ChatGPT / Claude / Gemini\n• Speak English / Urdu / Hindi\n• Ask any question"
+    private const val ABOUT_EN = "Hello Jarvis  v2.0\n\nMade by: Ali Usman King (King Brand)\n\nThis app runs in the background, listens to your voice and does phone tasks for you.\n\nYour Gemini key and PIN stay encrypted on your phone only."
     fun cmds(c: Context) = if (Prefs.lang(c) == "en") CMDS_EN else t(c, "CMDS")
     fun about(c: Context) = if (Prefs.lang(c) == "en") ABOUT_EN else t(c, "ABOUT_BODY")
 
@@ -36,6 +36,10 @@ object T {
     }
 
     private val UR: Map<String, String> = mapOf(
+        "Tell me about new WhatsApp messages and calls" to "نئے واٹس ایپ میسج اور کال کے بارے میں بتائیں", "Clear AI voice (Gemini, needs internet)" to "صاف AI آواز (Gemini، انٹرنیٹ چاہیے)",
+        "Contacts and phone calls" to "رابطے اور فون کالز", "Modify system settings (brightness)" to "سسٹم سیٹنگ بدلنا (برائٹنس)", "Notification access (read WhatsApp)" to "نوٹیفکیشن تک رسائی (واٹس ایپ پڑھنا)",
+        "Show neon edge light on screen" to "اسکرین کے کناروں پر نیون لائٹ دکھائیں", "📷  Look with camera" to "📷  کیمرے سے دیکھیں",
+        "Start Jarvis first (tap the mic)" to "پہلے جارویس چلائیں (مائیک دبائیں)",
         "Choose a picture first, then edit it below" to "پہلے تصویر چنیں، پھر نیچے سے تبدیلی کریں",
         "Choose a picture first" to "پہلے تصویر چنیں", "📂  Choose picture" to "📂  تصویر چنیں", "Picture" to "تصویر",
         "Could not open the picture" to "تصویر نہیں کھلی", "What to write on the picture?" to "تصویر پر کیا لکھیں؟",
@@ -92,11 +96,15 @@ object T {
         "Saved. Say: \"Jarvis, ...\"" to "محفوظ ہو گیا",
         "Turn on Accessibility for Jarvis first (Settings → Permissions)" to "پہلے Accessibility آن کریں (Settings → Permissions)",
         "Sir, anything else?" to "سر، کچھ اور؟",
-        "CMDS" to "• یوٹیوب کھولو، گانا لگاؤ، لائک کرو، سبسکرائب کرو\n• سکرین شاٹ لو\n• موبائل کا لاک کھولو / لاک کرو\n• ٹارچ آن / بند\n• آواز بڑھاؤ / کم کرو\n• واٹس ایپ کھولو، بھائی کو میسج کرو\n• کوئی بھی سوال پوچھیں",
-        "ABOUT_BODY" to "Hello Jarvis  v1.8\n\nبنانے والے: Ali Usman King (King Brand)\n\nیہ ایپ بیک گراؤنڈ میں چل کر آپ کی آواز سنتی ہے اور فون کے کام خود کرتی ہے۔\n\nGemini key اور PIN صرف آپ کے فون میں انکرپٹڈ رہتے ہیں۔"
+        "CMDS" to "• یوٹیوب کھولو، گانا لگاؤ، لائک کرو، سبسکرائب کرو\n• سکرین شاٹ لو\n• موبائل کا لاک کھولو / لاک کرو\n• ٹارچ آن / بند\n• آواز بڑھاؤ / کم کرو\n• واٹس ایپ کھولو، بھائی کو میسج کرو\n• اسکرین پڑھو / کیمرے سے دیکھو\n• کسی کو کال کرو، کال اٹھاؤ، سپیکر آن\n• برائٹنس کم / زیادہ\n• واٹس ایپ پر کس کا میسج آیا\n• ChatGPT / Claude / Gemini سے پوچھو\n• اردو / انگلش / ہندی میں بات کرو\n• کوئی بھی سوال پوچھیں",
+        "ABOUT_BODY" to "Hello Jarvis  v2.0\n\nبنانے والے: Ali Usman King (King Brand)\n\nیہ ایپ بیک گراؤنڈ میں چل کر آپ کی آواز سنتی ہے اور فون کے کام خود کرتی ہے۔\n\nGemini key اور PIN صرف آپ کے فون میں انکرپٹڈ رہتے ہیں۔"
     )
 
     private val HI: Map<String, String> = mapOf(
+        "Tell me about new WhatsApp messages and calls" to "नए व्हाट्सऐप मैसेज और कॉल के बारे में बताएँ", "Clear AI voice (Gemini, needs internet)" to "साफ़ AI आवाज़ (Gemini, इंटरनेट चाहिए)",
+        "Contacts and phone calls" to "कॉन्टैक्ट्स और फ़ोन कॉल", "Modify system settings (brightness)" to "सिस्टम सेटिंग बदलना (ब्राइटनेस)", "Notification access (read WhatsApp)" to "नोटिफ़िकेशन एक्सेस (व्हाट्सऐप पढ़ना)",
+        "Show neon edge light on screen" to "स्क्रीन के किनारों पर नीयॉन लाइट दिखाएँ", "📷  Look with camera" to "📷  कैमरे से देखें",
+        "Start Jarvis first (tap the mic)" to "पहले जार्विस चलाएँ (माइक दबाएँ)",
         "Choose a picture first, then edit it below" to "पहले तस्वीर चुनें, फिर नीचे से बदलाव करें",
         "Choose a picture first" to "पहले तस्वीर चुनें", "📂  Choose picture" to "📂  तस्वीर चुनें", "Picture" to "तस्वीर",
         "Could not open the picture" to "तस्वीर नहीं खुली", "What to write on the picture?" to "तस्वीर पर क्या लिखें?",
@@ -152,7 +160,7 @@ object T {
         "Default voice" to "Default voice",
         "Turn on Accessibility for Jarvis first (Settings → Permissions)" to "पहले Accessibility ऑन करें (Settings → Permissions)",
         "Sir, anything else?" to "सर, कुछ और?",
-        "CMDS" to "• यूट्यूब खोलो, गाना लगाओ, लाइक करो, सब्सक्राइब करो\n• स्क्रीनशॉट लो\n• मोबाइल का लॉक खोलो / लॉक करो\n• टॉर्च ऑन / बंद\n• आवाज़ बढ़ाओ / कम करो\n• व्हाट्सऐप खोलो, भाई को मैसेज करो\n• कोई भी सवाल पूछें",
-        "ABOUT_BODY" to "Hello Jarvis  v1.8\n\nबनाने वाले: Ali Usman King (King Brand)\n\nयह ऐप बैकग्राउंड में चलकर आपकी आवाज़ सुनता है और फ़ोन के काम ख़ुद करता है।\n\nGemini key और PIN सिर्फ़ आपके फ़ोन में एन्क्रिप्टेड रहते हैं।"
+        "CMDS" to "• यूट्यूब खोलो, गाना लगाओ, लाइक करो, सब्सक्राइब करो\n• स्क्रीनशॉट लो\n• मोबाइल का लॉक खोलो / लॉक करो\n• टॉर्च ऑन / बंद\n• आवाज़ बढ़ाओ / कम करो\n• व्हाट्सऐप खोलो, भाई को मैसेज करो\n• स्क्रीन पढ़ो / कैमरे से देखो\n• किसी को कॉल करो, कॉल उठाओ, स्पीकर ऑन\n• ब्राइटनेस कम / ज़्यादा\n• व्हाट्सऐप पर किसका मैसेज आया\n• ChatGPT / Claude / Gemini से पूछो\n• उर्दू / अंग्रेज़ी / हिंदी में बात करो\n• कोई भी सवाल पूछें",
+        "ABOUT_BODY" to "Hello Jarvis  v2.0\n\nबनाने वाले: Ali Usman King (King Brand)\n\nयह ऐप बैकग्राउंड में चलकर आपकी आवाज़ सुनता है और फ़ोन के काम ख़ुद करता है।\n\nGemini key और PIN सिर्फ़ आपके फ़ोन में एन्क्रिप्टेड रहते हैं।"
     )
 }
