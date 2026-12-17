@@ -34,7 +34,8 @@
 
             <!-- HOME -->
             <ScrollView android:id="@+id/pageHome" android:layout_width="match_parent"
-                android:layout_height="match_parent" android:scrollbars="none">
+                android:layout_height="match_parent" android:scrollbars="none"
+                android:focusableInTouchMode="true" android:descendantFocusability="beforeDescendants">
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
                     android:orientation="vertical" android:paddingBottom="120dp">
 
@@ -310,6 +311,16 @@
                             <Switch android:id="@+id/setBubble" android:layout_width="match_parent"
                                 android:layout_height="wrap_content" android:layout_marginTop="16dp"
                                 android:textColor="?attr/cText" android:text="Show floating Jarvis icon on screen" />
+                            <Switch android:id="@+id/setGlow" android:layout_width="match_parent"
+                                android:layout_height="wrap_content" android:layout_marginTop="12dp"
+                                android:textColor="?attr/cText" android:text="Show neon edge light on screen" />
+                            <Switch android:id="@+id/setAnnounce" android:layout_width="match_parent"
+                                android:layout_height="wrap_content" android:layout_marginTop="12dp"
+                                android:textColor="?attr/cText" android:text="Tell me about new WhatsApp messages and calls" />
+                            <Switch android:id="@+id/setAiVoice" android:layout_width="match_parent"
+                                android:layout_height="wrap_content" android:layout_marginTop="12dp"
+                                android:textColor="?attr/cText" android:text="Clear AI voice (Gemini, needs internet)" />
+                            <TextView android:id="@+id/btnLook" style="@style/Btn" android:text="📷  Look with camera" />
                             <TextView style="@style/Lbl" android:text="Voice commands you can say" />
                             <TextView android:id="@+id/txtCmds" android:layout_width="match_parent"
                                 android:layout_height="wrap_content" android:textColor="?attr/cText"
