@@ -11,7 +11,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 object Prefs {
-    const val DEFAULT_LINKS = "Ultronic Pro=https://ais-dev-5idss52nwyjeoarqxohbda-948829133809.asia-southeast1.run.app"
+    const val DEFAULT_LINKS = "King Pro 7=https://ais-dev-5idss52nwyjeoarqxohbda-948829133809.asia-southeast1.run.app"
 
     private fun p(c: Context) = c.getSharedPreferences("jarvis", Context.MODE_PRIVATE)
     private const val ALIAS = "jarvis_secret"
@@ -50,6 +50,8 @@ object Prefs {
     const val LEFT_NAME = "Ali King"        // fixed
     const val RIGHT_NAME = "Brand 67"       // fixed
     fun name(c: Context) = OWNER_NAME
+    /** language of Jarvis' voice (listening + speaking + answers). Can differ from the app screen language. */
+    fun vlang(c: Context): String { val l = get(c, "vlang"); return if (l == "hi" || l == "en" || l == "ur") l else lang(c) }
     fun lang(c: Context): String { val l = get(c, "lang", "ur"); return if (l == "hi" || l == "en") l else "ur" }
 
     fun addHistory(c: Context, line: String) {

@@ -17,14 +17,36 @@ object Voice {
     @Volatile var cancelled = false
 
     /** Returns raw 16-bit 24 kHz mono PCM, or null. Blocking. */
-    fun fetch(ctx: Context, text: String): ByteArray? {
+    private fun voiceName(style: String) = when (style) { "boy" -> "Puck"; "girl" -> "Kore"; "normal" -> "Orus"; else -> "Charon" }
+    private fun styleText(style: String) = when (style) {
+        "boy" -> "in a clear, friendly young male voice"
+        "girl" -> "in a clear, warm female voice"
+        "normal" -> "in a clear, natural male voice"
+        else -> "in a clear, steady, slightly mechanical voice"
+    }
+
+    /** Robot effect: a gentle ring modulation on top of the clear voice. */
+    fun robot(pcm: ByteArray): ByteArray {
+        val out = ByteArray(pcm.size)
+        var i = 0; var n = 0
+        while (i + 1 < pcm.size) {
+            val s = ((pcm[i + 1].toInt() shl 8) or (pcm[i].toInt() and 255)).toShort().toInt()
+            val m = 0.58 + 0.42 * Math.sin(2.0 * Math.PI * 55.0 * n / 24000.0)
+            val v = (s * m).toInt().coerceIn(-32768, 32767)
+            out[i] = (v and 255).toByte(); out[i + 1] = ((v shr 8) and 255).toByte()
+            i += 2; n++
+        }
+        return out
+    }
+
+    fun fetch(ctx: Context, text: String, style: String = "robot"): ByteArray? {
         val key = Prefs.get(ctx, "key").trim()
         if (key.isEmpty()) return null
         val body = JSONObject()
-            .put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", "Say clearly and calmly, in a deep confident male voice: $text")))))
+            .put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", "Say clearly and calmly, ${styleText(style)}: $text")))))
             .put("generationConfig", JSONObject()
                 .put("responseModalities", JSONArray().put("AUDIO"))
-                .put("speechConfig", JSONObject().put("voiceConfig", JSONObject().put("prebuiltVoiceConfig", JSONObject().put("voiceName", "Charon")))))
+                .put("speechConfig", JSONObject().put("voiceConfig", JSONObject().put("prebuiltVoiceConfig", JSONObject().put("voiceName", voiceName(style))))))
             .toString()
         return try {
             val con = URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent").openConnection() as HttpURLConnection

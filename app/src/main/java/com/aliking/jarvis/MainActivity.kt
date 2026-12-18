@@ -87,6 +87,7 @@ class MainActivity : Activity() {
         setContentView(R.layout.activity_main)
         T.apply(this, findViewById(android.R.id.content))
         // v1.8: links are replaced once by the King Pro Six link
+        if (Prefs.get(this, "mig21") != "1") { Prefs.put(this, "links", Prefs.DEFAULT_LINKS); Prefs.put(this, "aivoice", "1"); Prefs.put(this, "mig21", "1") }
         if (Prefs.get(this, "mig19") != "1") { Prefs.put(this, "links", Prefs.DEFAULT_LINKS); Prefs.put(this, "mig19", "1") }
         status = findViewById(R.id.txtStatus)
         waveL = findViewById(R.id.waveL)
@@ -120,6 +121,22 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.card2).setOnClickListener { startActivity(Intent(this, ImageEditActivity::class.java)) }
         findViewById<View>(R.id.card3).setOnClickListener { showLinks() }
         findViewById<View>(R.id.btnPermNext).setOnClickListener { grantNext() }
+        findViewById<View>(R.id.btnHomeScreen).setOnClickListener {
+            if (JarvisService.running) JarvisService.visionExternal("screen")
+            else Toast.makeText(this, tr("Start Jarvis first (tap the mic)"), Toast.LENGTH_LONG).show()
+        }
+        findViewById<View>(R.id.btnHomeCam).setOnClickListener {
+            if (JarvisService.running) startActivity(Intent(this, LookActivity::class.java))
+            else Toast.makeText(this, tr("Start Jarvis first (tap the mic)"), Toast.LENGTH_LONG).show()
+        }
+        findViewById<View>(R.id.btnWallpaper).setOnClickListener {
+            try {
+                startActivity(Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
+                    .putExtra(android.app.WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, android.content.ComponentName(this, JarvisWallpaper::class.java)))
+            } catch (e: Exception) {
+                try { startActivity(Intent(android.app.WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER)) } catch (x: Exception) { }
+            }
+        }
         findViewById<View>(R.id.btnLook).setOnClickListener {
             if (JarvisService.running) startActivity(Intent(this, LookActivity::class.java))
             else Toast.makeText(this, tr("Start Jarvis first (tap the mic)"), Toast.LENGTH_LONG).show()
@@ -530,7 +547,7 @@ class MainActivity : Activity() {
             Row("🤖", "Auto control", tr("Quick actions and control"), R.id.subPhone)
         ))
         group(list, "ABOUT", "App information", listOf(
-            Row("ℹ", "About Hello Jarvis", "v2.0 · Ali Usman King", R.id.subAbout)
+            Row("ℹ", "About Hello Jarvis", "v2.3 · Ali Usman King", R.id.subAbout)
         ))
         findViewById<TextView>(R.id.txtAbout).text = T.about(this)
         findViewById<TextView>(R.id.txtCmds).text = T.cmds(this)
@@ -593,7 +610,7 @@ class MainActivity : Activity() {
         findViewById<Switch>(R.id.setBubble).isChecked = Prefs.get(this, "bubble", "1") == "1"
         findViewById<Switch>(R.id.setGlow).isChecked = Prefs.get(this, "glow", "1") == "1"
         findViewById<Switch>(R.id.setAnnounce).isChecked = Prefs.get(this, "announce", "1") == "1"
-        findViewById<Switch>(R.id.setAiVoice).isChecked = Prefs.get(this, "aivoice", "0") == "1"
+        findViewById<Switch>(R.id.setAiVoice).isChecked = Prefs.get(this, "aivoice", "1") == "1"
         findViewById<RadioButton>(if (Prefs.get(this, "theme", "dark") == "light") R.id.thLight else R.id.thDark).isChecked = true
         findViewById<RadioButton>(when (Prefs.get(this, "pitch", "robot")) { "boy" -> R.id.pBoy; "normal" -> R.id.pNormal; "girl" -> R.id.pGirl; else -> R.id.pRobot }).isChecked = true
         findViewById<SeekBar>(R.id.setVol).progress = (Prefs.get(this, "volume", "90").toIntOrNull() ?: 90)
@@ -613,6 +630,7 @@ class MainActivity : Activity() {
         Prefs.put(this, "profile", findViewById<EditText>(R.id.setProfile).text.toString())
         val newLang = selectedLang()
         Prefs.put(this, "lang", newLang)
+        if (newLang != oldLang) Prefs.put(this, "vlang", "")
         Prefs.put(this, "instr", findViewById<EditText>(R.id.setInstr).text.toString())
         Prefs.put(this, "pin", findViewById<EditText>(R.id.setPin).text.toString().filter { it.isDigit() })
         Prefs.put(this, "bubble", if (findViewById<Switch>(R.id.setBubble).isChecked) "1" else "0")

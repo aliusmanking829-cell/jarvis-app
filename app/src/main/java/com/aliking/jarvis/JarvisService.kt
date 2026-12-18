@@ -42,6 +42,7 @@ class JarvisService : Service() {
         @Volatile var instance: JarvisService? = null
         fun bubbleRefresh() { ui.post { instance?.updateBubble() } }
         fun sayExternal(t: String) { ui.post { instance?.sayText(t) } }
+        fun visionExternal(arg: String) { ui.post { instance?.visionFromApp(arg) } }
         fun onWhatsApp(i: JarvisNotifications.Item) { ui.post { instance?.announce(i) } }
         fun onIncomingCall(who: String) { ui.post { instance?.announceCall(who) } }
 
@@ -54,7 +55,8 @@ class JarvisService : Service() {
     }
 
     private val main = Handler(Looper.getMainLooper())
-    private fun L(en: String, ur: String, hi: String) = when (Prefs.lang(this)) { "hi" -> hi; "en" -> en; else -> ur }
+    private fun L(en: String, ur: String, hi: String) = when (Prefs.vlang(this)) { "hi" -> hi; "en" -> en; else -> ur }
+    private fun more(): String = L("Sir, anything else?", "سر، کچھ اور؟", "सर, कुछ और?")
     private var recognizer: SpeechRecognizer? = null
     private var tts: TextToSpeech? = null
     private var ttsReady = false
@@ -139,7 +141,7 @@ class JarvisService : Service() {
 
     private fun applyTtsLang() {
         val t = tts ?: return
-        val want = when (Prefs.lang(this)) { "hi" -> Locale("hi", "IN"); "en" -> Locale("en", "IN"); else -> Locale("ur", "PK") }
+        val want = when (Prefs.vlang(this)) { "hi" -> Locale("hi", "IN"); "en" -> Locale("en", "IN"); else -> Locale("ur", "PK") }
         var r = t.setLanguage(want)
         if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
             r = t.setLanguage(Locale("hi", "IN"))
@@ -202,10 +204,32 @@ class JarvisService : Service() {
                 override fun onRmsChanged(v: Float) {}
                 override fun onBufferReceived(b: ByteArray?) {}
                 override fun onEndOfSpeech() {}
-                override fun onPartialResults(p: Bundle?) {}
+                private var lastPart = ""
+                private var partRunnable: Runnable? = null
+                private var fired = false
+                override fun onPartialResults(p: Bundle?) {
+                    val t = p?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: return
+                    if (t.isBlank() || fired) return
+                    lastPart = t
+                    partRunnable?.let { main.removeCallbacks(it) }
+                    val r = Runnable {
+                        if (!fired && !busy && !speaking && Quick.parse(lastPart) != null) {
+                            fired = true
+                            try { recognizer?.cancel() } catch (e: Exception) { }
+                            handle(lastPart)
+                        }
+                    }
+                    partRunnable = r
+                    main.postDelayed(r, 450)   // same words for 0.45 s = he has finished
+                }
                 override fun onEvent(t: Int, p: Bundle?) {}
                 override fun onResults(r: Bundle?) {
+                    partRunnable?.let { main.removeCallbacks(it) }
+                    if (fired) return
                     val t = r?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                    val conf = r?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES)?.firstOrNull() ?: 1f
+                    // background noise / far voices usually come with a very low confidence: ignore them
+                    if (!t.isNullOrBlank() && conf > 0.01f && conf < 0.35f && !isWake(t)) { restartSoon(200); return }
                     if (!t.isNullOrBlank()) handle(t) else restartSoon(300)
                 }
                 override fun onError(e: Int) {
@@ -221,8 +245,8 @@ class JarvisService : Service() {
             })
             val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, when (Prefs.lang(this)) { "hi" -> "hi-IN"; "en" -> "en-IN"; else -> "ur-PK" })
-            i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+            i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, when (Prefs.vlang(this)) { "hi" -> "hi-IN"; "en" -> "en-IN"; else -> "ur-PK" })
+            i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 600L)
             i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 500L)
             i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
@@ -268,6 +292,10 @@ class JarvisService : Service() {
         if (p != null) {
             pending = null
             val isCall = p.optString("action") == "incoming_call"
+            if (p.optString("action") == "wa_read") {
+                if (has(text, YES)) readNotifs() else speak(L("Okay sir.", "ٹھیک ہے سر۔", "ठीक है सर।"))
+                return
+            }
             if (has(text, YES)) { execute(p); speak(if (isCall) ack() else done(p)); return }
             if (has(text, NO)) {
                 if (isCall) PhoneControl.run(this, "end_call")
@@ -296,7 +324,14 @@ class JarvisService : Service() {
     fun sayText(t: String) {
         val msg = if (t.isBlank()) L("Sorry sir, I could not see it clearly.", "معاف کیجیے سر، مجھے صاف نظر نہیں آیا۔", "माफ़ कीजिए सर, मुझे साफ़ नहीं दिखा।") else t
         emit("jarvis", msg)
-        speak(msg + " " + L("Sir, anything else?", "سر، کچھ اور؟", "सर, कुछ और?"))
+        speak(msg + " " + more())
+    }
+
+    fun visionFromApp(arg: String) {
+        if (arg == "screen" && JarvisAccessibility.inst != null) {
+            PhoneControl.run(this, "home")   // leave Jarvis so the other screen is what gets read
+            main.postDelayed({ runVision("screen") }, 1300)
+        } else runVision(arg)
     }
 
     private fun runVision(arg: String) {
@@ -313,7 +348,7 @@ class JarvisService : Service() {
         }
     }
 
-    private fun ack() = L("Okay sir. Anything else?", "ٹھیک ہے سر، کچھ اور؟", "ठीक है सर, कुछ और?")
+    private fun ack() = more()
 
     private fun runQuick(cmds: List<Quick.Cmd>) {
         if (cmds.size == 1 && cmds[0].kind == "vision") { runVision(cmds[0].arg); return }
@@ -325,7 +360,7 @@ class JarvisService : Service() {
         var aiPrompt: String? = null
         for (c in cmds) {
             when (c.kind) {
-                "lang" -> { Prefs.put(this, "lang", c.arg); applyTtsLang(); say = L("Okay sir, I will speak English now. Anything else?", "ٹھیک ہے سر، اب میں اردو میں بات کروں گا۔ کچھ اور؟", "ठीक है सर, अब मैं हिंदी में बात करूँगा। कुछ और?") }
+                "lang" -> { Prefs.put(this, "vlang", c.arg); applyTtsLang(); say = L("Okay, I will speak English now. ", "ٹھیک ہے، اب میں اردو میں بات کروں گا۔ ", "ठीक है, अब मैं हिंदी में बात करूँगा। ") + more() }
                 "notif" -> { readNotifs(); return }
                 "call" -> {
                     val num = Prefs.findNumber(this, c.arg)
@@ -348,6 +383,10 @@ class JarvisService : Service() {
                     if (c.arg == "unlock" && Prefs.get(this, "pin").isBlank()) {
                         speak(L("Please save your phone PIN in Settings, Auto control.", "پہلے Settings، Auto control میں فون کا PIN محفوظ کریں۔", "पहले Settings, Auto control में फ़ोन का PIN सेव करें।")); return
                     }
+                    if (c.arg == "unlock") main.postDelayed({
+                        if ((getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager).isKeyguardLocked)
+                            speak(L("Sorry sir, I could not unlock. Please check the PIN in Settings, Auto control.", "معاف کیجیے سر، لاک نہیں کھل سکا۔ Settings، Auto control میں PIN چیک کریں۔", "माफ़ कीजिए सर, लॉक नहीं खुला। Settings, Auto control में PIN चेक करें।"))
+                    }, 12000)
                     if (!PhoneControl.run(this, c.arg)) { ok = false; if (PhoneControl.needsAccessibility(c.arg) && JarvisAccessibility.inst == null) noAcc = true }
                 }
             }
@@ -385,12 +424,16 @@ class JarvisService : Service() {
         speak(parts.joinToString(". ") + ". " + L("Whom should I reply to?", "کس کو جواب دوں؟", "किसे जवाब दूँ?"))
     }
 
+    private var lastWaAsk = 0L
+
     fun announce(i: JarvisNotifications.Item) {
         if (stopped || Prefs.get(this, "announce", "1") != "1") return
-        if (speaking || busy || System.currentTimeMillis() < wakeOnlyUntil) return
-        val line = if (i.voice) L("Sir, ${i.who} sent you a voice message.", "سر، ${i.who} نے آپ کو وائس میسج کیا ہے۔", "सर, ${i.who} ने आपको वॉइस मैसेज भेजा है।")
-        else L("Sir, ${i.who} sent a message: ${i.text.take(140)}", "سر، ${i.who} نے میسج کیا ہے: ${i.text.take(140)}", "सर, ${i.who} ने मैसेज किया है: ${i.text.take(140)}")
-        speak(line + " " + L("Shall I reply?", "جواب دوں؟", "जवाब दूँ?"))
+        if (speaking || busy || pending != null || System.currentTimeMillis() < wakeOnlyUntil) return
+        val now = System.currentTimeMillis()
+        if (now - lastWaAsk < 120000) return   // ask at most once in 2 minutes
+        lastWaAsk = now
+        pending = JSONObject().put("action", "wa_read")
+        speak(L("Sir, shall I tell you about WhatsApp?", "سر، واٹس ایپ کے بارے میں بتاؤں؟", "सर, व्हाट्सऐप के बारे में बताऊँ?"))
     }
 
     fun announceCall(who: String) {
@@ -409,7 +452,7 @@ class JarvisService : Service() {
     private fun respond(r: JSONObject) {
         val action = r.optString("action", "answer")
         val say = r.optString("say", "").trim()
-        val follow = L("Sir, anything else?", "سر، کچھ اور؟", "सर, कुछ और?")
+        val follow = more()
 
         when (action) {
             "whatsapp" -> {
@@ -471,7 +514,7 @@ class JarvisService : Service() {
     }
 
     // ---------------- speaking ----------------
-    private fun aiVoiceOn() = Prefs.get(this, "aivoice", "0") == "1" && Prefs.get(this, "key").isNotBlank()
+    private fun aiVoiceOn() = Prefs.get(this, "aivoice", "1") == "1" && Prefs.get(this, "key").isNotBlank()
     private fun vol() = (Prefs.get(this, "volume", "90").toIntOrNull() ?: 90).coerceIn(10, 100) / 100f
 
     private fun speak(text: String) {
@@ -493,7 +536,8 @@ class JarvisService : Service() {
 
     private fun speakAi(text: String) {
         Thread {
-            val pcm = Voice.fetch(this, text.take(700))
+            val style = Prefs.get(this, "pitch", "robot")
+            val pcm = Voice.fetch(this, text.take(700), style)?.let { if (style == "robot") Voice.robot(it) else it }
             if (stopped) { main.post { speaking = false }; return@Thread }
             if (pcm == null) { main.post { speakDevice(text) }; return@Thread }
             try {
@@ -528,9 +572,7 @@ class JarvisService : Service() {
                     WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT)
             w.addView(v, lp)
             wm = w; glow = v
-            val a = ObjectAnimator.ofFloat(v, "alpha", 0.45f, 1f)
-            a.duration = 2200; a.repeatCount = ObjectAnimator.INFINITE; a.repeatMode = ObjectAnimator.REVERSE
-            a.start(); glowAnim = a
+            glowAnim = null
         } catch (e: Exception) { glow = null }
     }
 

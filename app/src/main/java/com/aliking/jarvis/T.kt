@@ -25,7 +25,7 @@ object T {
     }
 
     private const val CMDS_EN = "• Open YouTube, play a song, like, subscribe\n• Take a screenshot\n• Unlock phone / lock phone\n• Torch on / off\n• Volume up / down\n• Open WhatsApp, message brother\n• Read the screen / look with the camera\n• Call someone, answer call, speaker on\n• Brightness up / down\n• Which WhatsApp messages came\n• Ask ChatGPT / Claude / Gemini\n• Speak English / Urdu / Hindi\n• Ask any question"
-    private const val ABOUT_EN = "Hello Jarvis  v2.0\n\nMade by: Ali Usman King (King Brand)\n\nThis app runs in the background, listens to your voice and does phone tasks for you.\n\nYour Gemini key and PIN stay encrypted on your phone only."
+    private const val ABOUT_EN = "Hello Jarvis  v2.3\n\nMade by: Ali Usman King (King Brand)\n\nThis app runs in the background, listens to your voice and does phone tasks for you.\n\nYour Gemini key and PIN stay encrypted on your phone only."
     fun cmds(c: Context) = if (Prefs.lang(c) == "en") CMDS_EN else t(c, "CMDS")
     fun about(c: Context) = if (Prefs.lang(c) == "en") ABOUT_EN else t(c, "ABOUT_BODY")
 
@@ -36,6 +36,40 @@ object T {
     }
 
     private val UR: Map<String, String> = mapOf(
+        "🖼  Use Jarvis as phone wallpaper" to "🖼  جارویس کو فون کا وال پیپر بنائیں",
+        "🖥  Screen share" to "🖥  اسکرین شیئر",
+        "🎨  Photo Studio" to "🎨  فوٹو اسٹوڈیو",
+        "Choose a photo from the gallery or camera" to "گیلری یا کیمرے سے تصویر چنیں",
+        "Speed" to "رفتار",
+        "📂  Gallery" to "📂  گیلری",
+        "💾  Save" to "💾  محفوظ",
+        "📤  Share" to "📤  شیئر",
+        "✏  Pencil sketch" to "✏  پنسل اسکیچ",
+        "🖍  Colour pencil" to "🖍  رنگین پنسل",
+        "🎭  Cartoon" to "🎭  کارٹون",
+        "⚡  Neon lines" to "⚡  نیون لائنیں",
+        "🌄  Change background" to "🌄  بیک گراؤنڈ بدلیں",
+        "👕  Change clothes" to "👕  کپڑے بدلیں",
+        "✨  AI edit" to "✨  AI ایڈٹ",
+        "Change background" to "بیک گراؤنڈ بدلیں",
+        "Change clothes" to "کپڑے بدلیں",
+        "AI edit" to "AI ایڈٹ",
+        "Which background? e.g. beach, neon city, mountains" to "کون سا بیک گراؤنڈ؟ مثلاً سمندر، نیون شہر، پہاڑ",
+        "Which clothes? e.g. black suit, white shalwar kameez" to "کون سے کپڑے؟ مثلاً کالا سوٹ، سفید شلوار قمیض",
+        "What should change? e.g. make it a neon portrait" to "کیا بدلنا ہے؟ مثلاً نیون پورٹریٹ بنا دو",
+        "Choose a photo first" to "پہلے تصویر چنیں",
+        "Could not open the camera" to "کیمرہ نہیں کھل سکا",
+        "Now choose a style below" to "اب نیچے سے انداز چنیں",
+        "Choose a style first" to "پہلے انداز چنیں",
+        "Drawing…" to "بن رہی ہے…",
+        "Not enough memory, try a smaller photo" to "میموری کم ہے، چھوٹی تصویر آزمائیں",
+        "Watch it being drawn. Save or share when done." to "اسے بنتے دیکھیں۔ مکمل ہو تو محفوظ یا شیئر کریں۔",
+        "Cancel" to "منسوخ",
+        "AI is working… (up to 1 minute)" to "AI کام کر رہا ہے… (ایک منٹ تک)",
+        "AI picture failed" to "AI تصویر نہیں بنی",
+        "Done. You can now draw it as a sketch too." to "ہو گیا۔ اب اسے اسکیچ بھی بنا سکتے ہیں۔",
+        "Gemini did not return a picture. Try again." to "Gemini نے تصویر نہیں دی۔ دوبارہ کوشش کریں۔",
+        "🖥  Read screen" to "🖥  اسکرین پڑھیں", "📷  Camera" to "📷  کیمرہ",
         "Tell me about new WhatsApp messages and calls" to "نئے واٹس ایپ میسج اور کال کے بارے میں بتائیں", "Clear AI voice (Gemini, needs internet)" to "صاف AI آواز (Gemini، انٹرنیٹ چاہیے)",
         "Contacts and phone calls" to "رابطے اور فون کالز", "Modify system settings (brightness)" to "سسٹم سیٹنگ بدلنا (برائٹنس)", "Notification access (read WhatsApp)" to "نوٹیفکیشن تک رسائی (واٹس ایپ پڑھنا)",
         "Show neon edge light on screen" to "اسکرین کے کناروں پر نیون لائٹ دکھائیں", "📷  Look with camera" to "📷  کیمرے سے دیکھیں",
@@ -97,10 +131,44 @@ object T {
         "Turn on Accessibility for Jarvis first (Settings → Permissions)" to "پہلے Accessibility آن کریں (Settings → Permissions)",
         "Sir, anything else?" to "سر، کچھ اور؟",
         "CMDS" to "• یوٹیوب کھولو، گانا لگاؤ، لائک کرو، سبسکرائب کرو\n• سکرین شاٹ لو\n• موبائل کا لاک کھولو / لاک کرو\n• ٹارچ آن / بند\n• آواز بڑھاؤ / کم کرو\n• واٹس ایپ کھولو، بھائی کو میسج کرو\n• اسکرین پڑھو / کیمرے سے دیکھو\n• کسی کو کال کرو، کال اٹھاؤ، سپیکر آن\n• برائٹنس کم / زیادہ\n• واٹس ایپ پر کس کا میسج آیا\n• ChatGPT / Claude / Gemini سے پوچھو\n• اردو / انگلش / ہندی میں بات کرو\n• کوئی بھی سوال پوچھیں",
-        "ABOUT_BODY" to "Hello Jarvis  v2.0\n\nبنانے والے: Ali Usman King (King Brand)\n\nیہ ایپ بیک گراؤنڈ میں چل کر آپ کی آواز سنتی ہے اور فون کے کام خود کرتی ہے۔\n\nGemini key اور PIN صرف آپ کے فون میں انکرپٹڈ رہتے ہیں۔"
+        "ABOUT_BODY" to "Hello Jarvis  v2.3\n\nبنانے والے: Ali Usman King (King Brand)\n\nیہ ایپ بیک گراؤنڈ میں چل کر آپ کی آواز سنتی ہے اور فون کے کام خود کرتی ہے۔\n\nGemini key اور PIN صرف آپ کے فون میں انکرپٹڈ رہتے ہیں۔"
     )
 
     private val HI: Map<String, String> = mapOf(
+        "🖼  Use Jarvis as phone wallpaper" to "🖼  जार्विस को फ़ोन का वॉलपेपर बनाएँ",
+        "🖥  Screen share" to "🖥  स्क्रीन शेयर",
+        "🎨  Photo Studio" to "🎨  फ़ोटो स्टूडियो",
+        "Choose a photo from the gallery or camera" to "गैलरी या कैमरे से फ़ोटो चुनें",
+        "Speed" to "रफ़्तार",
+        "📂  Gallery" to "📂  गैलरी",
+        "💾  Save" to "💾  सेव",
+        "📤  Share" to "📤  शेयर",
+        "✏  Pencil sketch" to "✏  पेंसिल स्केच",
+        "🖍  Colour pencil" to "🖍  रंगीन पेंसिल",
+        "🎭  Cartoon" to "🎭  कार्टून",
+        "⚡  Neon lines" to "⚡  नीयॉन लाइनें",
+        "🌄  Change background" to "🌄  बैकग्राउंड बदलें",
+        "👕  Change clothes" to "👕  कपड़े बदलें",
+        "✨  AI edit" to "✨  AI एडिट",
+        "Change background" to "बैकग्राउंड बदलें",
+        "Change clothes" to "कपड़े बदलें",
+        "AI edit" to "AI एडिट",
+        "Which background? e.g. beach, neon city, mountains" to "कौन सा बैकग्राउंड? जैसे समुंदर, नीयॉन शहर, पहाड़",
+        "Which clothes? e.g. black suit, white shalwar kameez" to "कौन से कपड़े? जैसे काला सूट, सफ़ेद शलवार कमीज़",
+        "What should change? e.g. make it a neon portrait" to "क्या बदलना है? जैसे नीयॉन पोर्ट्रेट बना दो",
+        "Choose a photo first" to "पहले फ़ोटो चुनें",
+        "Could not open the camera" to "कैमरा नहीं खुल सका",
+        "Now choose a style below" to "अब नीचे से स्टाइल चुनें",
+        "Choose a style first" to "पहले स्टाइल चुनें",
+        "Drawing…" to "बन रही है…",
+        "Not enough memory, try a smaller photo" to "मेमोरी कम है, छोटी फ़ोटो आज़माएँ",
+        "Watch it being drawn. Save or share when done." to "इसे बनते देखें। पूरा हो तो सेव या शेयर करें।",
+        "Cancel" to "रद्द",
+        "AI is working… (up to 1 minute)" to "AI काम कर रहा है… (एक मिनट तक)",
+        "AI picture failed" to "AI फ़ोटो नहीं बनी",
+        "Done. You can now draw it as a sketch too." to "हो गया। अब इसे स्केच भी बना सकते हैं।",
+        "Gemini did not return a picture. Try again." to "Gemini ने फ़ोटो नहीं दी। दोबारा कोशिश करें।",
+        "🖥  Read screen" to "🖥  स्क्रीन पढ़ें", "📷  Camera" to "📷  कैमरा",
         "Tell me about new WhatsApp messages and calls" to "नए व्हाट्सऐप मैसेज और कॉल के बारे में बताएँ", "Clear AI voice (Gemini, needs internet)" to "साफ़ AI आवाज़ (Gemini, इंटरनेट चाहिए)",
         "Contacts and phone calls" to "कॉन्टैक्ट्स और फ़ोन कॉल", "Modify system settings (brightness)" to "सिस्टम सेटिंग बदलना (ब्राइटनेस)", "Notification access (read WhatsApp)" to "नोटिफ़िकेशन एक्सेस (व्हाट्सऐप पढ़ना)",
         "Show neon edge light on screen" to "स्क्रीन के किनारों पर नीयॉन लाइट दिखाएँ", "📷  Look with camera" to "📷  कैमरे से देखें",
@@ -161,6 +229,6 @@ object T {
         "Turn on Accessibility for Jarvis first (Settings → Permissions)" to "पहले Accessibility ऑन करें (Settings → Permissions)",
         "Sir, anything else?" to "सर, कुछ और?",
         "CMDS" to "• यूट्यूब खोलो, गाना लगाओ, लाइक करो, सब्सक्राइब करो\n• स्क्रीनशॉट लो\n• मोबाइल का लॉक खोलो / लॉक करो\n• टॉर्च ऑन / बंद\n• आवाज़ बढ़ाओ / कम करो\n• व्हाट्सऐप खोलो, भाई को मैसेज करो\n• स्क्रीन पढ़ो / कैमरे से देखो\n• किसी को कॉल करो, कॉल उठाओ, स्पीकर ऑन\n• ब्राइटनेस कम / ज़्यादा\n• व्हाट्सऐप पर किसका मैसेज आया\n• ChatGPT / Claude / Gemini से पूछो\n• उर्दू / अंग्रेज़ी / हिंदी में बात करो\n• कोई भी सवाल पूछें",
-        "ABOUT_BODY" to "Hello Jarvis  v2.0\n\nबनाने वाले: Ali Usman King (King Brand)\n\nयह ऐप बैकग्राउंड में चलकर आपकी आवाज़ सुनता है और फ़ोन के काम ख़ुद करता है।\n\nGemini key और PIN सिर्फ़ आपके फ़ोन में एन्क्रिप्टेड रहते हैं।"
+        "ABOUT_BODY" to "Hello Jarvis  v2.3\n\nबनाने वाले: Ali Usman King (King Brand)\n\nयह ऐप बैकग्राउंड में चलकर आपकी आवाज़ सुनता है और फ़ोन के काम ख़ुद करता है।\n\nGemini key और PIN सिर्फ़ आपके फ़ोन में एन्क्रिप्टेड रहते हैं।"
     )
 }

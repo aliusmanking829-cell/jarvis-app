@@ -242,7 +242,13 @@ class JarvisAccessibility : AccessibilityService() {
                 swipe(m.widthPixels / 2f, m.heightPixels * 0.85f, m.widthPixels / 2f, m.heightPixels * 0.25f, 350)
             }
         }, 900)
-        h.postDelayed({ if (km.isKeyguardLocked && pin.isNotEmpty()) typePin(km, pin, 0, 0) }, 2000)
+        h.postDelayed({
+            if (km.isKeyguardLocked) {
+                val m = resources.displayMetrics
+                swipe(m.widthPixels / 2f, m.heightPixels * 0.9f, m.widthPixels / 2f, m.heightPixels * 0.2f, 300)
+            }
+        }, 2300)
+        h.postDelayed({ if (km.isKeyguardLocked && pin.isNotEmpty()) typePin(km, pin, 0, 0) }, 3200)
     }
 
     private fun typePin(km: KeyguardManager, pin: String, i: Int, tries: Int) {
@@ -252,8 +258,8 @@ class JarvisAccessibility : AccessibilityService() {
         if (n != null) {
             clickNode(n)
             h.postDelayed({ typePin(km, pin, i + 1, 0) }, 230)
-        } else if (tries < 8) {
-            h.postDelayed({ typePin(km, pin, i, tries + 1) }, 400)
+        } else if (tries < 14) {
+            h.postDelayed({ typePin(km, pin, i, tries + 1) }, 500)
         }
     }
 
@@ -271,16 +277,21 @@ class JarvisAccessibility : AccessibilityService() {
 
     private fun findKey(c: Char): AccessibilityNodeInfo? {
         val s = c.toString()
-        for (r in lockRoots()) {
-            val l = r.findAccessibilityNodeInfosByText(s) ?: continue
-            for (n in l) {
-                if (!isLockPkg(n)) continue
-                val t = n.text?.toString()?.trim()
-                val d = n.contentDescription?.toString()?.trim()
-                if (t == s || d == s) return n
-            }
+        val word = listOf("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine")[c - '0']
+        fun matches(n: AccessibilityNodeInfo): Boolean {
+            val t = n.text?.toString()?.trim() ?: ""
+            val d = n.contentDescription?.toString()?.trim() ?: ""
+            val id = n.viewIdResourceName ?: ""
+            return t == s || d == s || t.lines().firstOrNull()?.trim() == s || d.lowercase() == word ||
+                id.endsWith("key$s") || id.endsWith("_$s") || id.endsWith("digit$s")
         }
-        return null
+        var fallback: AccessibilityNodeInfo? = null
+        for (r in lockRoots()) {
+            val n = walk(r, 0) { x -> matches(x) && isLockPkg(x) }
+            if (n != null) return n
+            if (fallback == null) fallback = walk(r, 0) { x -> matches(x) && (x.packageName?.toString() ?: "") != packageName }
+        }
+        return fallback
     }
 
     private fun pressEnter() {

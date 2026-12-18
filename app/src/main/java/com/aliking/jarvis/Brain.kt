@@ -72,7 +72,7 @@ Today: $date
     fun ask(ctx: Context, userText: String, history: List<Pair<String, String>>): JSONObject {
         val key = Prefs.get(ctx, "key").trim()
         if (key.isEmpty()) return fail(T.t(ctx, "Add your Gemini key first, then press Save"))
-        val script = when (Prefs.lang(ctx)) { "hi" -> "Devanagari Hindi"; "en" -> "simple English"; else -> "Urdu (Arabic script)" }
+        val script = when (Prefs.vlang(ctx)) { "hi" -> "Devanagari Hindi"; "en" -> "simple English"; else -> "Urdu (Arabic script)" }
         val contents = JSONArray()
         for ((role, t) in history.takeLast(6)) {
             contents.put(JSONObject().put("role", role).put("parts", JSONArray().put(JSONObject().put("text", t))))
@@ -113,7 +113,7 @@ Today: $date
     fun vision(ctx: Context, jpeg: ByteArray?, extra: String, task: String): String {
         val key = Prefs.get(ctx, "key").trim()
         if (key.isEmpty()) return T.t(ctx, "Add your Gemini key first, then press Save")
-        val script = when (Prefs.lang(ctx)) { "hi" -> "Devanagari Hindi"; "en" -> "simple English"; else -> "Urdu (Arabic script)" }
+        val script = when (Prefs.vlang(ctx)) { "hi" -> "Devanagari Hindi"; "en" -> "simple English"; else -> "Urdu (Arabic script)" }
         val sys = "You are JARVIS, the voice assistant of Ali Usman King. Address the user only as sir. Reply in $script script, as natural spoken sentences. No markdown, no emojis, no lists, no asterisks."
         val prompt = task + (if (extra.isNotBlank()) "\n\nText found on the screen:\n" + extra.take(6000) else "")
         val parts = JSONArray().put(JSONObject().put("text", prompt))
@@ -141,6 +141,39 @@ Today: $date
             } catch (e: Exception) { lastErr = e.message ?: "error" }
         }
         return lastErr
+    }
+
+    /** Edits a photo with Gemini (change background / clothes ...). Returns the new JPEG/PNG bytes, or null and an error text in [err]. Blocking. */
+    fun imageEdit(ctx: Context, jpeg: ByteArray, instruction: String, err: Array<String>): ByteArray? {
+        val key = Prefs.get(ctx, "key").trim()
+        if (key.isEmpty()) { err[0] = T.t(ctx, "Add your Gemini key first, then press Save"); return null }
+        val parts = JSONArray()
+            .put(JSONObject().put("text", instruction))
+            .put(JSONObject().put("inline_data", JSONObject().put("mime_type", "image/jpeg").put("data", Base64.encodeToString(jpeg, Base64.NO_WRAP))))
+        val body = JSONObject()
+            .put("contents", JSONArray().put(JSONObject().put("parts", parts)))
+            .put("generationConfig", JSONObject().put("responseModalities", JSONArray().put("TEXT").put("IMAGE")))
+            .toString()
+        for (m in listOf("gemini-2.5-flash-image", "gemini-2.0-flash-preview-image-generation")) {
+            try {
+                val con = URL("https://generativelanguage.googleapis.com/v1beta/models/$m:generateContent").openConnection() as HttpURLConnection
+                con.requestMethod = "POST"; con.connectTimeout = 10000; con.readTimeout = 90000
+                con.setRequestProperty("Content-Type", "application/json"); con.setRequestProperty("x-goog-api-key", key)
+                con.doOutput = true
+                con.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                val code = con.responseCode
+                val txt = (if (code in 200..299) con.inputStream else con.errorStream)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+                if (code !in 200..299) { err[0] = "Gemini error $code"; continue }
+                val ps = JSONObject(txt).getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts")
+                for (i in 0 until ps.length()) {
+                    val o = ps.getJSONObject(i)
+                    val d = o.optJSONObject("inlineData") ?: o.optJSONObject("inline_data")
+                    if (d != null) return Base64.decode(d.getString("data"), Base64.DEFAULT)
+                }
+                err[0] = T.t(ctx, "Gemini did not return a picture. Try again.")
+            } catch (e: Exception) { err[0] = e.message ?: "error" }
+        }
+        return null
     }
 
     private fun parse(s: String): JSONObject {
