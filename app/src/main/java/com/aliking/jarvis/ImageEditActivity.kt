@@ -405,12 +405,19 @@ object Sketcher {
         for (i in 0 until w * h) {
             // stronger darks so the pencil lines are visible, light areas stay paper
             val l = (255 - ((255 - line[i]) * 1.5f).toInt()).coerceIn(0, 255)
-            val rr: Int; val gg: Int; val bb: Int
+            var rr = 0
+            var gg = 0
+            var bb = 0
             val p = px[i]; val pr = (p shr 16) and 255; val pg = (p shr 8) and 255; val pb = p and 255
             when (kind) {
                 0 -> { rr = PAPER_R * l / 255; gg = PAPER_G * l / 255; bb = PAPER_B * l / 255 }
                 1 -> { val k = 0.35f + 0.65f * l / 255f; rr = (pr * 0.55f * k + PAPER_R * 0.45f * l / 255f).toInt(); gg = (pg * 0.55f * k + PAPER_G * 0.45f * l / 255f).toInt(); bb = (pb * 0.55f * k + PAPER_B * 0.45f * l / 255f).toInt() }
-                2 -> { fun q(v: Int) = (v / 48) * 48 + 24; val e = if (l < 110) 0.15f else 1f; rr = (q(pr) * e).toInt(); gg = (q(pg) * e).toInt(); bb = (q(pb) * e).toInt() }
+                2 -> {
+                    val e = if (l < 110) 0.15f else 1f
+                    rr = (((pr / 48) * 48 + 24) * e).toInt()
+                    gg = (((pg / 48) * 48 + 24) * e).toInt()
+                    bb = (((pb / 48) * 48 + 24) * e).toInt()
+                }
                 else -> { val e = (255 - l) / 255f; rr = (e * 30).toInt(); gg = (e * 229).toInt().coerceAtMost(255); bb = (e * 255).toInt() }
             }
             out[i] = (0xFF shl 24) or (rr.coerceIn(0, 255) shl 16) or (gg.coerceIn(0, 255) shl 8) or bb.coerceIn(0, 255)
