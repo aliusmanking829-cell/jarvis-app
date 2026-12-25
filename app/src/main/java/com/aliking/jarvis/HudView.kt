@@ -52,8 +52,14 @@ class HudView(c: Context, a: AttributeSet?) : View(c, a) {
     override fun onDetachedFromWindow() { anim.cancel(); super.onDetachedFromWindow() }
 
     override fun onMeasure(wSpec: Int, hSpec: Int) {
-        val w = MeasureSpec.getSize(wSpec)
-        setMeasuredDimension(w, (w * art.height / art.width.toFloat()).toInt())
+        val maxW = MeasureSpec.getSize(wSpec)
+        val ratio = art.height / art.width.toFloat()
+        val hSize = MeasureSpec.getSize(hSpec)
+        var w = maxW
+        // if the screen gives us a limited height, shrink the picture to fit it (keeping its shape)
+        if (MeasureSpec.getMode(hSpec) != MeasureSpec.UNSPECIFIED && hSize > 0) w = minOf(maxW, (hSize / ratio).toInt())
+        w = maxOf(w, 1)
+        setMeasuredDimension(w, (w * ratio).toInt())
     }
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
