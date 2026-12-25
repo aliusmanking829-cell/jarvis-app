@@ -48,6 +48,7 @@ object Actions {
     }
 
     fun search(ctx: Context, q: String) {
+        if (aiName(q) != null && openApp(ctx, q)) return   // open the installed app, not Chrome
         start(ctx, Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + enc(q))))
     }
 
@@ -81,8 +82,19 @@ object Actions {
         "camera" to "", "settings" to ""
     )
 
+    /** Maps any spoken/typed form (chat gpt, chatgpt.com, claude ai, gemini...) to a known AI app name, or null. */
+    fun aiName(text: String): String? {
+        val t = text.lowercase().replace(" ", "")
+        return when {
+            t.contains("chatgpt") || t.contains("openai") || t.contains("چیٹجی") || t.contains("چیٹ جی") || t.contains("चैटजी") -> "chatgpt"
+            t.contains("claude") || t.contains("کلاڈ") || t.contains("کلود") || t.contains("क्लाउड") -> "claude"
+            t.contains("gemini") || t.contains("جیمینی") || t.contains("جیمنی") || t.contains("जेमिनी") -> "gemini"
+            else -> null
+        }
+    }
+
     fun openApp(ctx: Context, name: String): Boolean {
-        val n = name.trim().lowercase()
+        val n = (aiName(name) ?: name.trim().lowercase())
         val pm = ctx.packageManager
         KNOWN[n]?.let { pkg ->
             if (pkg.isNotEmpty()) pm.getLaunchIntentForPackage(pkg)?.let { return start(ctx, it) }

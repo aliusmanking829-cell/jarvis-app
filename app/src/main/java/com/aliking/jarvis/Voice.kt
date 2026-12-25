@@ -40,17 +40,29 @@ object Voice {
     }
 
     fun fetch(ctx: Context, text: String, style: String = "robot"): ByteArray? {
+        // try up to 3 times so the clear AI voice is used every time (not only sometimes)
+        for (attempt in 1..3) {
+            val r = fetchOnce(ctx, text, style)
+            if (r != null && r.size > 2000) return r
+            if (cancelled) return null
+            try { Thread.sleep(350L * attempt) } catch (e: Exception) { }
+        }
+        return null
+    }
+
+    private fun fetchOnce(ctx: Context, text: String, style: String): ByteArray? {
         val key = Prefs.get(ctx, "key").trim()
         if (key.isEmpty()) return null
         val body = JSONObject()
-            .put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", "Say clearly and calmly, ${styleText(style)}: $text")))))
+            .put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", "Say ${styleText(style)}: $text")))))
             .put("generationConfig", JSONObject()
                 .put("responseModalities", JSONArray().put("AUDIO"))
                 .put("speechConfig", JSONObject().put("voiceConfig", JSONObject().put("prebuiltVoiceConfig", JSONObject().put("voiceName", voiceName(style))))))
             .toString()
+        var con: HttpURLConnection? = null
         return try {
-            val con = URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent").openConnection() as HttpURLConnection
-            con.requestMethod = "POST"; con.connectTimeout = 6000; con.readTimeout = 20000
+            con = URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent").openConnection() as HttpURLConnection
+            con.requestMethod = "POST"; con.connectTimeout = 8000; con.readTimeout = 25000
             con.setRequestProperty("Content-Type", "application/json"); con.setRequestProperty("x-goog-api-key", key)
             con.doOutput = true
             con.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
@@ -59,7 +71,7 @@ object Voice {
             val d = JSONObject(txt).getJSONArray("candidates").getJSONObject(0).getJSONObject("content")
                 .getJSONArray("parts").getJSONObject(0).getJSONObject("inlineData").getString("data")
             Base64.decode(d, Base64.DEFAULT)
-        } catch (e: Exception) { null }
+        } catch (e: Exception) { null } finally { try { con?.disconnect() } catch (e: Exception) { } }
     }
 
     /** Plays the PCM and blocks until it ends. [started] is called right when the sound begins. */
