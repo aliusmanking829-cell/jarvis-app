@@ -6,7 +6,7 @@
         android:orientation="vertical">
 
         <!-- top bar -->
-        <FrameLayout android:layout_width="match_parent" android:layout_height="68dp"
+        <FrameLayout android:layout_width="match_parent" android:layout_height="56dp"
             android:paddingLeft="16dp" android:paddingRight="16dp">
             <ImageView android:id="@+id/btnMenu"
                 android:layout_width="44dp" android:layout_height="44dp"
@@ -37,10 +37,11 @@
                 android:layout_height="match_parent" android:scrollbars="none"
                 android:focusableInTouchMode="true" android:descendantFocusability="beforeDescendants">
                 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:orientation="vertical" android:paddingBottom="120dp">
+                    android:orientation="vertical" android:paddingBottom="110dp">
 
                     <com.aliking.jarvis.HudView android:id="@+id/hud"
-                        android:layout_width="match_parent" android:layout_height="wrap_content" />
+                        android:layout_width="250dp" android:layout_height="wrap_content"
+                        android:layout_gravity="center_horizontal" />
 
                     <FrameLayout android:id="@+id/photoBlock" android:layout_width="match_parent"
                         android:layout_height="330dp" android:visibility="gone">
@@ -51,77 +52,77 @@
 
                     <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
                         android:gravity="center" android:text="HELLO JARVIS"
-                        android:textColor="?attr/cText" android:textSize="34sp" android:textStyle="bold"
-                        android:letterSpacing="0.08" android:layout_marginTop="6dp"
+                        android:textColor="?attr/cText" android:textSize="26sp" android:textStyle="bold"
+                        android:letterSpacing="0.08" android:layout_marginTop="2dp"
                         android:shadowColor="#cc00b4ff" android:shadowRadius="18" />
                     <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
                         android:gravity="center" android:text="— Personal AI Assistant —"
-                        android:textColor="?attr/cAccent" android:textSize="15sp" />
+                        android:textColor="?attr/cAccent" android:textSize="13sp" />
 
                     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
                         android:orientation="horizontal" android:layout_marginLeft="12dp"
-                        android:layout_marginRight="12dp" android:layout_marginTop="12dp">
+                        android:layout_marginRight="12dp" android:layout_marginTop="4dp">
                         <TextView android:id="@+id/btnHomeScreen"
-                            android:layout_width="0dp" android:layout_height="56dp" android:layout_weight="1"
+                            android:layout_width="0dp" android:layout_height="42dp" android:layout_weight="1"
                             android:layout_margin="4dp" android:background="@drawable/bg_card"
                             android:gravity="center" android:text="🖥  Screen share"
-                            android:textColor="?attr/cText" android:textSize="15sp" />
+                            android:textColor="?attr/cText" android:textSize="14sp" />
                         <TextView android:id="@+id/btnHomeCam"
-                            android:layout_width="0dp" android:layout_height="56dp" android:layout_weight="1"
+                            android:layout_width="0dp" android:layout_height="42dp" android:layout_weight="1"
                             android:layout_margin="4dp" android:background="@drawable/bg_card"
                             android:gravity="center" android:text="📷  Camera"
-                            android:textColor="?attr/cText" android:textSize="15sp" />
+                            android:textColor="?attr/cText" android:textSize="14sp" />
                     </LinearLayout>
 
                     <!-- control row -->
                     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
                         android:orientation="horizontal" android:gravity="center_vertical"
-                        android:layout_marginTop="14dp" android:paddingLeft="10dp" android:paddingRight="10dp">
-                        <LinearLayout android:layout_width="0dp" android:layout_height="86dp" android:layout_weight="1"
+                        android:layout_marginTop="4dp" android:paddingLeft="10dp" android:paddingRight="10dp">
+                        <LinearLayout android:layout_width="0dp" android:layout_height="68dp" android:layout_weight="1"
                             android:background="@drawable/bg_panel" android:orientation="vertical"
                             android:gravity="center" android:layout_margin="4dp">
                             <TextView android:id="@+id/tvLeftName" android:layout_width="wrap_content"
                                 android:layout_height="wrap_content" android:textColor="?attr/cText"
-                                android:textSize="18sp" android:textStyle="bold" />
+                                android:textSize="16sp" android:textStyle="bold" />
                             <com.aliking.jarvis.WaveView android:id="@+id/waveL"
-                                android:layout_width="match_parent" android:layout_height="26dp" />
+                                android:layout_width="match_parent" android:layout_height="20dp" />
                         </LinearLayout>
                         <ImageView android:id="@+id/btnMic"
-                            android:layout_width="96dp" android:layout_height="96dp"
+                            android:layout_width="80dp" android:layout_height="80dp"
                             android:layout_margin="4dp" android:background="@drawable/ring_mic"
-                            android:padding="28dp" android:src="@drawable/ic_mic" android:tint="#35d0ff" />
-                        <LinearLayout android:layout_width="0dp" android:layout_height="86dp" android:layout_weight="1"
+                            android:padding="24dp" android:src="@drawable/ic_mic" android:tint="#35d0ff" />
+                        <LinearLayout android:layout_width="0dp" android:layout_height="68dp" android:layout_weight="1"
                             android:background="@drawable/bg_panel" android:orientation="vertical"
                             android:gravity="center" android:layout_margin="4dp">
                             <TextView android:id="@+id/tvRightName" android:layout_width="wrap_content"
                                 android:layout_height="wrap_content" android:textColor="?attr/cText"
-                                android:textSize="18sp" android:textStyle="bold" />
+                                android:textSize="16sp" android:textStyle="bold" />
                             <com.aliking.jarvis.WaveView android:id="@+id/waveR"
-                                android:layout_width="match_parent" android:layout_height="26dp" />
+                                android:layout_width="match_parent" android:layout_height="20dp" />
                         </LinearLayout>
                     </LinearLayout>
 
                     <TextView android:id="@+id/txtStatus"
                         android:layout_width="match_parent" android:layout_height="wrap_content"
                         android:gravity="center" android:text="Tap to Talk"
-                        android:textColor="?attr/cText" android:textSize="19sp"
-                        android:textStyle="bold" android:layout_marginTop="6dp" />
+                        android:textColor="?attr/cText" android:textSize="16sp"
+                        android:textStyle="bold" android:layout_marginTop="0dp" />
 
                     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
                         android:orientation="horizontal" android:layout_marginLeft="12dp"
-                        android:layout_marginRight="12dp" android:layout_marginTop="12dp">
+                        android:layout_marginRight="12dp" android:layout_marginTop="4dp">
                         <TextView android:id="@+id/card1"
-                            android:layout_width="0dp" android:layout_height="64dp" android:layout_weight="1"
+                            android:layout_width="0dp" android:layout_height="46dp" android:layout_weight="1"
                             android:layout_margin="4dp" android:background="@drawable/bg_card"
                             android:gravity="center" android:text="💬  Chat"
                             android:textColor="?attr/cText" android:textSize="14sp" />
                         <TextView android:id="@+id/card2"
-                            android:layout_width="0dp" android:layout_height="64dp" android:layout_weight="1"
+                            android:layout_width="0dp" android:layout_height="46dp" android:layout_weight="1"
                             android:layout_margin="4dp" android:background="@drawable/bg_card"
                             android:gravity="center" android:text="🎨  Photo Studio"
                             android:textColor="?attr/cText" android:textSize="14sp" />
                         <TextView android:id="@+id/card3"
-                            android:layout_width="0dp" android:layout_height="64dp" android:layout_weight="1"
+                            android:layout_width="0dp" android:layout_height="46dp" android:layout_weight="1"
                             android:layout_margin="4dp" android:background="@drawable/bg_card"
                             android:gravity="center" android:text="👑  King Pro 7"
                             android:textColor="?attr/cText" android:textSize="14sp" />
@@ -132,9 +133,9 @@
                         android:layout_marginLeft="12dp" android:layout_marginRight="12dp"
                         android:layout_marginTop="6dp" />
 
-                    <LinearLayout android:layout_width="match_parent" android:layout_height="54dp"
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="46dp"
                         android:layout_marginLeft="16dp" android:layout_marginRight="16dp"
-                        android:layout_marginTop="12dp" android:background="@drawable/bg_input"
+                        android:layout_marginTop="6dp" android:background="@drawable/bg_input"
                         android:gravity="center_vertical" android:paddingLeft="8dp" android:paddingRight="6dp">
                         <ImageView android:layout_width="38dp" android:layout_height="38dp"
                             android:padding="9dp" android:src="@drawable/ic_spark" android:tint="#35d0ff" />
@@ -145,7 +146,7 @@
                             android:textColor="?attr/cText" android:textSize="16sp"
                             android:singleLine="true" android:imeOptions="actionSend" android:paddingLeft="8dp" />
                         <ImageView android:id="@+id/btnSend"
-                            android:layout_width="56dp" android:layout_height="42dp"
+                            android:layout_width="52dp" android:layout_height="36dp"
                             android:background="@drawable/bg_send" android:padding="10dp"
                             android:src="@drawable/ic_send" android:tint="#FFFFFF" />
                     </LinearLayout>
