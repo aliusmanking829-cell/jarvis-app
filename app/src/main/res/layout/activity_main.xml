@@ -34,14 +34,14 @@
 
             <!-- HOME -->
             <ScrollView android:id="@+id/pageHome" android:layout_width="match_parent"
-                android:layout_height="match_parent" android:scrollbars="none"
+                android:layout_height="match_parent" android:scrollbars="none" android:fillViewport="true"
                 android:focusableInTouchMode="true" android:descendantFocusability="beforeDescendants">
-                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
                     android:orientation="vertical" android:paddingBottom="110dp">
 
                     <com.aliking.jarvis.HudView android:id="@+id/hud"
-                        android:layout_width="250dp" android:layout_height="wrap_content"
-                        android:layout_gravity="center_horizontal" />
+                        android:layout_width="match_parent" android:layout_height="0dp"
+                        android:layout_weight="1" android:layout_gravity="center_horizontal" />
 
                     <FrameLayout android:id="@+id/photoBlock" android:layout_width="match_parent"
                         android:layout_height="330dp" android:visibility="gone">
